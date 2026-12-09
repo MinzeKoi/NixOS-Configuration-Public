@@ -1,0 +1,25 @@
+diff --git a/include/AModule.hpp b/include/AModule.hpp
+index 771ec86..ef2eaaf 100644
+--- a/include/AModule.hpp
++++ b/include/AModule.hpp
+@@ -95,2 +95,3 @@ class AModule : public IModule {
+   virtual bool handleMouseLeave(GdkEventCrossing* const& ev);
++  virtual std::string clickCommandOutput() const { return {}; }
+   virtual bool handleScroll(GdkEventScroll*);
+diff --git a/include/modules/custom.hpp b/include/modules/custom.hpp
+index 8a018bc..17679c8 100644
+--- a/include/modules/custom.hpp
++++ b/include/modules/custom.hpp
+@@ -36,2 +36,3 @@ class Custom : public AIconLabel {
+   bool handleScroll(GdkEventScroll* e) override;
++  std::string clickCommandOutput() const override { return output_name_; }
+   bool handleToggle(GdkEventButton* const& e) override;
+diff --git a/src/AModule.cpp b/src/AModule.cpp
+index 7e54e60..475951a 100644
+--- a/src/AModule.cpp
++++ b/src/AModule.cpp
+@@ -284,3 +284,3 @@ bool AModule::handleUserEvent(GdkEventButton* const& e) {
+     forgetReapedChildren(pid_children_);
+-    pid_children_.push_back(util::command::forkExec(cmd));
++    pid_children_.push_back(util::command::forkExec(cmd, clickCommandOutput()));
+   }

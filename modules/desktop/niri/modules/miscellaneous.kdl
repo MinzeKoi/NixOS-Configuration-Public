@@ -1,0 +1,11 @@
+// 跳过开机显示快捷键
+hotkey-overlay {
+    skip-at-startup
+	hide-not-bound
+}
+
+// 不显示窗口默认的tab栏
+prefer-no-csd
+
+// 截屏保存位置
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"

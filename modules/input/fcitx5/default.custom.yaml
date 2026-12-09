@@ -1,0 +1,4 @@
+patch:
+  menu/page_size: 6
+  schema_list:
+    - schema: wanxiang_pro

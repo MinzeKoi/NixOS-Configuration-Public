@@ -1,0 +1,54 @@
+// 导入模块
+include "./modules/environment.kdl"
+include "./modules/input.kdl"
+include "./modules/layout.kdl"
+include "./modules/spawn-at-startup.kdl"
+include "./modules/miscellaneous.kdl"
+include "./modules/animations.kdl"
+include "./modules/layer-rule.kdl"
+include "./modules/window-rule.kdl"
+include "./modules/binds.kdl"
+
+// ====== 台式机专用快捷键 ======
+binds {
+	Super+Alt+L repeat=false hotkey-overlay-title="锁屏" { spawn "noctalia" "msg" "session" "lock"; }
+	Mod+D repeat=false hotkey-overlay-title="打开应用启动器" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+	Mod+Shift+F1 repeat=false hotkey-overlay-title="显示或隐藏状态栏" { spawn "noctalia-bar-toggle"; }
+	Mod+F12 repeat=false hotkey-overlay-title="重启到 Windows（需确认）" { spawn "reboot-to-windows"; }
+}
+
+// ====== 校园网界面在副屏平铺打开 ======
+window-rule {
+	match app-id="^DrClientLinux$"
+	open-on-output "HDMI-A-1"
+	open-focused false
+	open-floating false
+}
+
+// ====== SPlayer 主窗口默认在副屏打开 ======
+window-rule {
+	match app-id="^splayer$"
+	exclude title="^SPlayer - 桌面歌词$"
+	open-on-output "HDMI-A-1"
+}
+
+// 显示输出设置
+output "HDMI-A-1" {
+	mode "1920x1080@60"
+	scale 1.5
+	position x=0 y=800
+	hot-corners {
+		top-left
+	}
+}
+output "DP-1" {
+	mode "1920x1080@200"
+	scale 1
+	position x=1280 y=0
+	focus-at-startup
+	hot-corners {
+		top-right
+	}
+}
+
+

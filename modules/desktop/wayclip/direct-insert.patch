@@ -1,0 +1,539 @@
+diff --git a/crates/wayclip-client/Cargo.toml b/crates/wayclip-client/Cargo.toml
+index 2a49396..c66d7ff 100644
+--- a/crates/wayclip-client/Cargo.toml
++++ b/crates/wayclip-client/Cargo.toml
+@@ -24,6 +24,9 @@ pango.workspace = true
+ # Serialization
+ serde.workspace = true
+ serde_json.workspace = true
++base64.workspace = true
++libc = "0.2"
++tempfile = "3"
+
+ # Logging
+ tracing.workspace = true
+diff --git a/crates/wayclip-client/src/ipc/client.rs b/crates/wayclip-client/src/ipc/client.rs
+index e1812c9..ca9e8d3 100644
+--- a/crates/wayclip-client/src/ipc/client.rs
++++ b/crates/wayclip-client/src/ipc/client.rs
+@@ -1,6 +1,7 @@
+ //! Unix socket IPC client using synchronous I/O.
+
+ use anyhow::{anyhow, Result};
++use base64::{engine::general_purpose::STANDARD, Engine as _};
+ use std::io::{BufRead, BufReader, Write};
+ use std::os::unix::net::UnixStream;
+ use tracing::debug;
+@@ -64,6 +65,14 @@ impl IpcClient {
+         }
+     }
+
++    pub fn get_text(&mut self, id: i64) -> Result<String> {
++        match self.request(&Request::GetContent { id })? {
++            Response::Content { data, .. } => Ok(String::from_utf8(STANDARD.decode(data)?)?),
++            Response::Error { code, .. } => Err(anyhow!("无法读取历史条目 {id}（{code:?}）")),
++            _ => Err(anyhow!("读取历史条目时收到意外响应")),
++        }
++    }
++
+     /// Copy an item to the clipboard.
+     pub fn set_clipboard(&mut self, id: i64) -> Result<()> {
+         let request = Request::SetClipboard { id };
+diff --git a/crates/wayclip-client/src/main.rs b/crates/wayclip-client/src/main.rs
+index 0c89a7f..c8ada8c 100644
+--- a/crates/wayclip-client/src/main.rs
++++ b/crates/wayclip-client/src/main.rs
+@@ -3,6 +3,7 @@
+ mod clipboard_item;
+ mod ipc;
+ mod item_row;
++mod niri;
+ mod window;
+
+ use gtk4::prelude::*;
+@@ -22,13 +23,15 @@ fn main() -> glib::ExitCode {
+     item_row::ItemRow::ensure_type();
+     window::WayclipWindow::ensure_type();
+
++    let target = niri::focused_window().ok().flatten();
++
+     let app = gtk4::Application::builder()
+         .application_id(APP_ID)
+-        .flags(gio::ApplicationFlags::default())
++        .flags(gio::ApplicationFlags::NON_UNIQUE)
+         .build();
+
+-    app.connect_activate(|app| {
+-        let window = window::WayclipWindow::new(app);
++    app.connect_activate(move |app| {
++        let window = window::WayclipWindow::new(app, target);
+         window.present();
+     });
+
+diff --git a/crates/wayclip-client/src/niri.rs b/crates/wayclip-client/src/niri.rs
+new file mode 100644
+index 0000000..79a101d
+--- /dev/null
++++ b/crates/wayclip-client/src/niri.rs
+@@ -0,0 +1,221 @@
++//! Niri focus tracking for virtual-keyboard insertion.
++
++use std::env;
++use std::io::{BufRead, BufReader, Seek, Write};
++use std::net::Shutdown;
++use std::os::fd::AsRawFd;
++use std::os::unix::net::UnixStream;
++use std::process::{Command, Stdio};
++use std::time::{Duration, Instant};
++
++use anyhow::{anyhow, bail, ensure, Context, Result};
++use serde::Deserialize;
++
++const FOCUS_TIMEOUT: Duration = Duration::from_millis(500);
++const POLL_INTERVAL: Duration = Duration::from_millis(10);
++
++#[derive(Deserialize)]
++struct Window {
++    id: u64,
++    pid: Option<u32>,
++    app_id: Option<String>,
++    is_focused: bool,
++}
++
++#[derive(Deserialize)]
++enum Reply {
++    FocusedWindow(Option<Window>),
++    Handled,
++}
++
++#[derive(Deserialize)]
++enum Event {
++    WindowsChanged { windows: Vec<Window> },
++    WindowFocusChanged { id: Option<u64> },
++    WindowClosed { id: u64 },
++    WindowOpenedOrChanged { window: Window },
++}
++
++#[derive(Deserialize)]
++#[serde(untagged)]
++enum EventMessage {
++    Known(Event),
++    Other(serde::de::IgnoredAny),
++}
++
++impl EventMessage {
++    fn focus_change(&self) -> Option<Option<u64>> {
++        match self {
++            Self::Known(Event::WindowFocusChanged { id }) => Some(*id),
++            Self::Known(Event::WindowOpenedOrChanged { window }) if window.is_focused => {
++                Some(Some(window.id))
++            }
++            _ => None,
++        }
++    }
++
++    fn closed(&self, window_id: u64) -> bool {
++        matches!(self, Self::Known(Event::WindowClosed { id }) if *id == window_id)
++    }
++}
++
++fn connect(request: &[u8]) -> Result<BufReader<UnixStream>> {
++    let path = env::var_os("NIRI_SOCKET").context("找不到 Niri 会话")?;
++    let mut socket = UnixStream::connect(path).context("无法连接 Niri")?;
++    socket.set_read_timeout(Some(FOCUS_TIMEOUT))?;
++    socket.set_write_timeout(Some(FOCUS_TIMEOUT))?;
++    socket.write_all(request)?;
++    Ok(BufReader::new(socket))
++}
++
++fn read<T: serde::de::DeserializeOwned>(socket: &mut BufReader<UnixStream>) -> Result<T> {
++    let mut line = String::new();
++    ensure!(socket.read_line(&mut line)? != 0, "Niri 已断开连接");
++    serde_json::from_str(&line).context("无法读取 Niri 的响应")
++}
++
++pub fn focused_window() -> Result<Option<u64>> {
++    let mut socket = connect(b"\"FocusedWindow\"\n")?;
++    socket.get_ref().shutdown(Shutdown::Write)?;
++    let Ok(Reply::FocusedWindow(window)) = read::<Result<Reply, String>>(&mut socket)? else {
++        bail!("无法获取 Niri 的焦点窗口");
++    };
++    Ok(window
++        .filter(|window| window.app_id.as_deref() != Some(crate::APP_ID))
++        .map(|window| window.id))
++}
++
++pub struct Insertion {
++    target: u64,
++    panel: u64,
++    events: BufReader<UnixStream>,
++    input: std::fs::File,
++}
++
++impl Insertion {
++    pub fn prepare(target: u64, text: &str) -> Result<Self> {
++        // 通过匿名文件传递文字，避免命令行参数暴露剪贴板内容。
++        let mut input = tempfile::tempfile()?;
++        input.write_all(text.as_bytes())?;
++        input.rewind()?;
++
++        let mut events = connect(b"\"EventStream\"\n")?;
++        ensure!(
++            matches!(
++                read::<Result<Reply, String>>(&mut events)?,
++                Ok(Reply::Handled)
++            ),
++            "无法监听 Niri 的焦点"
++        );
++        let deadline = Instant::now() + FOCUS_TIMEOUT;
++        while let Some(event) = next_event(
++            &mut events,
++            deadline.saturating_duration_since(Instant::now()),
++        )? {
++            if let EventMessage::Known(Event::WindowsChanged { windows }) = event {
++                ensure!(
++                    windows.iter().any(|window| window.id == target),
++                    "原窗口已关闭"
++                );
++                let panel = windows
++                    .iter()
++                    .find(|window| {
++                        window.is_focused
++                            && window.pid == Some(std::process::id())
++                            && window.app_id.as_deref() == Some(crate::APP_ID)
++                    })
++                    .ok_or_else(|| anyhow!("Wayclip 已失去焦点"))?;
++                return Ok(Self {
++                    target,
++                    panel: panel.id,
++                    events,
++                    input,
++                });
++            }
++        }
++        bail!("Niri 未返回窗口列表")
++    }
++
++    pub fn run(self) -> Result<bool> {
++        let Self {
++            target,
++            panel,
++            mut events,
++            input,
++        } = self;
++        let deadline = Instant::now() + FOCUS_TIMEOUT;
++        let mut panel_closed = false;
++        let mut focus = Some(panel);
++        loop {
++            let remaining = deadline.saturating_duration_since(Instant::now());
++            let Some(event) = next_event(&mut events, remaining)? else {
++                bail!("焦点未回到原窗口");
++            };
++            ensure!(!event.closed(target), "原窗口已关闭");
++            panel_closed |= event.closed(panel);
++            if let Some(id) = event.focus_change() {
++                ensure!(
++                    id.is_none() || id == Some(target) || id == Some(panel),
++                    "焦点已转到其他窗口"
++                );
++                focus = id;
++            }
++            if panel_closed && focus == Some(target) {
++                break;
++            }
++        }
++        ensure!(focused_window()? == Some(target), "焦点已离开原窗口");
++
++        let Ok(mut keyboard) = Command::new("wtype")
++            .arg("-")
++            .env("LC_ALL", "C.UTF-8")
++            .stdin(Stdio::from(input))
++            .stdout(Stdio::null())
++            .stderr(Stdio::null())
++            .spawn()
++        else {
++            return Ok(false);
++        };
++
++        let result = (|| loop {
++            if let Some(event) = next_event(&mut events, POLL_INTERVAL)? {
++                ensure!(!event.closed(target), "原窗口已关闭");
++                ensure!(
++                    event.focus_change().is_none_or(|id| id == Some(target)),
++                    "焦点已离开原窗口"
++                );
++            }
++            if let Some(status) = keyboard.try_wait()? {
++                return Ok(status.success());
++            }
++        })();
++        if result.is_err() {
++            let _ = keyboard.kill();
++            let _ = keyboard.wait();
++        }
++        result
++    }
++}
++
++fn next_event(
++    events: &mut BufReader<UnixStream>,
++    timeout: Duration,
++) -> Result<Option<EventMessage>> {
++    if events.buffer().is_empty() {
++        let mut fd = libc::pollfd {
++            fd: events.get_ref().as_raw_fd(),
++            events: libc::POLLIN,
++            revents: 0,
++        };
++        let timeout = timeout.as_millis().min(i32::MAX as u128) as i32;
++        // poll 只借用仍由 events 持有的套接字。
++        let ready = unsafe { libc::poll(&mut fd, 1, timeout) };
++        if ready < 0 {
++            return Err(std::io::Error::last_os_error().into());
++        }
++        if ready == 0 {
++            return Ok(None);
++        }
++    }
++    Ok(Some(read(events)?))
++}
+diff --git a/crates/wayclip-client/src/window/imp.rs b/crates/wayclip-client/src/window/imp.rs
+index 835013d..b6f4c07 100644
+--- a/crates/wayclip-client/src/window/imp.rs
++++ b/crates/wayclip-client/src/window/imp.rs
+@@ -1,6 +1,6 @@
+ //! WayclipWindow implementation.
+
+-use std::cell::RefCell;
++use std::cell::{Cell, RefCell};
+
+ use gtk4::gio::ListStore;
+ use gtk4::glib;
+@@ -10,6 +10,7 @@ use gtk4::{CustomFilter, FilterListModel, Label, ListView, SearchEntry, SingleSe
+ use crate::clipboard_item::ClipboardItem;
+
+ pub struct WayclipWindow {
++    pub target: Cell<Option<u64>>,
+     pub search_entry: SearchEntry,
+     pub list_view: ListView,
+     pub status_label: Label,
+@@ -22,6 +23,7 @@ pub struct WayclipWindow {
+ impl Default for WayclipWindow {
+     fn default() -> Self {
+         Self {
++            target: Cell::new(None),
+             search_entry: SearchEntry::new(),
+             list_view: ListView::new(
+                 None::<SingleSelection>,
+diff --git a/crates/wayclip-client/src/window/mod.rs b/crates/wayclip-client/src/window/mod.rs
+index 198bf55..87b8a70 100644
+--- a/crates/wayclip-client/src/window/mod.rs
++++ b/crates/wayclip-client/src/window/mod.rs
+@@ -6,11 +6,13 @@ use glib::Object;
+ use gtk4::glib::{self, clone};
+ use gtk4::prelude::*;
+ use gtk4::subclass::prelude::*;
+-use gtk4::Application;
+-use tracing::{debug, error, info};
++use gtk4::{gio, Application};
++use tracing::{debug, error};
++use wayclip_common::TEXT_MIME_PRIORITY;
+
+ use crate::clipboard_item::ClipboardItem;
+ use crate::ipc::IpcClient;
++use crate::niri;
+
+ glib::wrapper! {
+     /// The main wayclip window.
+@@ -23,7 +25,7 @@ glib::wrapper! {
+
+ impl WayclipWindow {
+     /// Create a new window.
+-    pub fn new(app: &Application) -> Self {
++    pub fn new(app: &Application, target: Option<u64>) -> Self {
+         let window: Self = Object::builder()
+             .property("application", app)
+             .property("title", "Wayclip")
+@@ -31,6 +33,7 @@ impl WayclipWindow {
+             .property("default-height", 500)
+             .build();
+
++        window.imp().target.set(target);
+         window.setup_widgets();
+         window.setup_callbacks();
+         window.setup_shortcuts();
+@@ -53,7 +56,6 @@ impl WayclipWindow {
+         imp.search_entry.set_margin_bottom(12);
+         imp.search_entry.set_margin_start(12);
+         imp.search_entry.set_margin_end(12);
+-        imp.search_entry.set_search_delay(150);
+
+         // Accessibility for search
+         imp.search_entry.update_property(&[
+@@ -139,7 +141,7 @@ impl WayclipWindow {
+         let imp = self.imp();
+
+         // Search changed
+-        imp.search_entry.connect_search_changed(clone!(
++        imp.search_entry.connect_changed(clone!(
+             #[weak(rename_to = window)]
+             self,
+             move |_| {
+@@ -147,6 +149,12 @@ impl WayclipWindow {
+             }
+         ));
+
++        imp.search_entry.connect_activate(clone!(
++            #[weak(rename_to = window)]
++            self,
++            move |_| window.on_item_activated(0)
++        ));
++
+         // List item activated
+         imp.list_view.connect_activate(clone!(
+             #[weak(rename_to = window)]
+@@ -168,6 +176,7 @@ impl WayclipWindow {
+             move |_, key, _, modifier| window.on_key_pressed(key, modifier)
+         ));
+
++        controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+         self.add_controller(controller);
+     }
+
+@@ -180,36 +189,79 @@ impl WayclipWindow {
+     }
+
+     fn on_item_activated(&self, position: u32) {
+-        let imp = self.imp();
+-
+-        let Some(selection_model) = imp.selection_model.borrow().clone() else {
++        let Some(item) = self.item_at(position) else {
+             return;
+         };
++        if let Err(error) = self.insert_or_copy(&item) {
++            self.imp().status_label.set_label(&error.to_string());
++        }
++    }
+
+-        let Some(item) = selection_model
++    fn item_at(&self, position: u32) -> Option<ClipboardItem> {
++        self.imp()
++            .selection_model
++            .borrow()
++            .as_ref()?
+             .item(position)
+             .and_downcast::<ClipboardItem>()
+-        else {
+-            return;
+-        };
++    }
+
+-        info!(
+-            "Activating item: {} (id={})",
+-            item.preview(),
+-            item.id()
+-        );
++    fn insert_or_copy(&self, item: &ClipboardItem) -> anyhow::Result<()> {
++        let mut client = IpcClient::connect()?;
++        if item.is_image() {
++            client.set_clipboard(item.id())?;
++            self.close();
++            return Ok(());
++        }
+
+-        // Copy to clipboard via daemon (synchronous, quick operation)
+-        let item_id = item.id();
+-        match self.copy_item_to_clipboard(item_id) {
+-            Ok(()) => {
+-                info!("Successfully copied item {} to clipboard", item_id);
+-                self.close();
+-            }
+-            Err(e) => {
+-                error!("Failed to copy item: {}", e);
++        let mime_type = item.mime_type();
++        let media_type = mime_type.split(';').next().unwrap_or_default().trim();
++        anyhow::ensure!(
++            TEXT_MIME_PRIORITY.iter().any(|mime| mime.eq_ignore_ascii_case(media_type)),
++            "此条目不是纯文本。按 Ctrl+Enter 可复制选中的条目。"
++        );
++        let text = client.get_text(item.id())?;
++        // 回车和制表符会触发应用按键操作，例如在终端执行命令。
++        if text.chars().any(char::is_control) {
++            Self::copy_for_paste(&mut client, item.id())?;
++            self.close();
++            return Ok(());
++        }
++        let target = self
++            .imp()
++            .target
++            .get()
++            .ok_or_else(|| anyhow::anyhow!("打开 Wayclip 前没有找到可输入的窗口"))?;
++        let insertion = niri::Insertion::prepare(target, &text)?;
++        let hold = self.application().unwrap().hold();
++        self.close();
++        let item_id = item.id();
++        let job = gio::spawn_blocking(move || -> anyhow::Result<()> {
++            if !insertion.run()? {
++                Self::copy_for_paste(&mut IpcClient::connect()?, item_id)?;
++            }
++            Ok(())
++        });
++        glib::spawn_future_local(async move {
++            if let Ok(Err(error)) = job.await {
++                error!("Wayclip 插入中止：{error}");
+             }
+-        }
++            drop(hold);
++        });
++        Ok(())
+     }
+
++    fn copy_for_paste(client: &mut IpcClient, item_id: i64) -> anyhow::Result<()> {
++        client.set_clipboard(item_id)?;
++        let _ = std::process::Command::new("notify-send")
++            .args([
++                "-h", "string:x-canonical-private-synchronous:wayclip",
++                "Wayclip", "已复制到剪贴板，请按 Ctrl+V 粘贴",
++            ])
++            .stdout(std::process::Stdio::null())
++            .stderr(std::process::Stdio::null())
++            .status();
++        Ok(())
++    }
++
+     fn on_key_pressed(
+@@ -221,7 +273,25 @@ impl WayclipWindow {
+
+         let imp = self.imp();
+
++        let search_focused = gtk4::prelude::RootExt::focus(self)
++            .is_some_and(|focus| focus.is_ancestor(&imp.search_entry) || focus == imp.search_entry);
+         match key {
++            Key::Return | Key::KP_Enter
++                if modifier.contains(gtk4::gdk::ModifierType::CONTROL_MASK) =>
++            {
++                let position = if search_focused {
++                    0
++                } else {
++                    imp.selection_model.borrow().as_ref().unwrap().selected()
++                };
++                if let Some(item) = self.item_at(position) {
++                    match self.copy_item_to_clipboard(item.id()) {
++                        Ok(()) => self.close(),
++                        Err(error) => imp.status_label.set_label(&error.to_string()),
++                    }
++                }
++                glib::Propagation::Stop
++            }
+             // Escape: Clear search or close
+             Key::Escape => {
+                 if !imp.search_entry.text().is_empty() {
+@@ -238,7 +308,7 @@ impl WayclipWindow {
+                 glib::Propagation::Stop
+             }
+             // Down arrow from search: Move to list
+-            Key::Down if imp.search_entry.has_focus() => {
++            Key::Down if search_focused => {
+                 imp.list_view.grab_focus();
+                 glib::Propagation::Stop
+             }

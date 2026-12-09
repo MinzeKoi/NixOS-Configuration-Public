@@ -1,0 +1,38 @@
+// 导入模块
+include "./modules/environment.kdl"
+include "./modules/input.kdl"
+include "./modules/layout.kdl"
+include "./modules/spawn-at-startup.kdl"
+include "./modules/miscellaneous.kdl"
+include "./modules/animations.kdl"
+include "./modules/layer-rule.kdl"
+include "./modules/window-rule.kdl"
+include "./modules/binds.kdl"
+
+// ====== Surface 专用快捷键 ======
+binds {
+	Super+Alt+L repeat=false hotkey-overlay-title="锁屏" { spawn "noctalia" "msg" "session" "lock"; }
+	Mod+D repeat=false hotkey-overlay-title="打开应用启动器" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+	Mod+Alt+F1 repeat=false hotkey-overlay-title="显示或隐藏状态栏" { spawn "noctalia-bar-toggle"; }
+	Mod+F4 repeat=false hotkey-overlay-title="切换自动锁屏和熄屏" { spawn "noctalia-idle-control" "toggle"; }
+	Mod+F6 repeat=false hotkey-overlay-title="切换屏幕方向锁" { spawn "screen-rotation" "toggle"; }
+}
+
+// 显示输出设置
+output "eDP-1" {
+	mode "3000x2000@59.999"
+	scale 2.5
+	hot-corners {
+		top-right
+	}
+}
+
+// 桌面布局
+layout {
+    struts {
+        left 5
+        right 5
+        // top 64
+        bottom -5
+    }
+}

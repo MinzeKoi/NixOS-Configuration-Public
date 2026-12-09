@@ -1,0 +1,77 @@
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -1384,6 +1384,10 @@
+     ///
+     /// This is the same "workspace view" as in gradients' `relative-to` in the niri config.
+     pub tile_pos_in_workspace_view: Option<(f64, f64)>,
++    /// Settled horizontal viewport progress for the workspace, from 0 (left) to 1 (right).
++    /// Present on visible tiled windows when the workspace has a scroll range.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub scrolling_layout_progress: Option<f64>,
+     /// Location of the window's visual geometry within its tile.
+     ///
+     /// This includes things like border sizes. For fullscreened fixed-size windows this includes
+--- a/src/layout/tile.rs
++++ b/src/layout/tile.rs
+@@ -867,6 +867,7 @@
+             tile_size: self.tile_size().into(),
+             window_size: self.window().size().into(),
+             tile_pos_in_workspace_view: None,
++            scrolling_layout_progress: None,
+             window_offset_in_tile: self.window_loc().into(),
+         }
+     }
+--- a/src/layout/scrolling.rs
++++ b/src/layout/scrolling.rs
+@@ -2417,10 +2417,32 @@
+             })
+     }
+
++    fn scrolling_layout_progress(&self, view_pos: f64) -> Option<f64> {
++        let last = self.columns.len().checked_sub(1)?;
++        if last == 0 {
++            return None;
++        }
++
++        // 按首尾列贴边时的视口位置计算范围，溢出时额外居中的部分钳到边缘。
++        let edge_offset = |target_x, column| {
++            if self.is_centering_focused_column() {
++                self.compute_new_view_offset_for_column_centered(target_x, column)
++            } else {
++                self.compute_new_view_offset_for_column_fit(target_x, column)
++            }
++        };
++
++        let last_x = self.column_x(last);
++        let left = edge_offset(Some(self.view_size.w), 0);
++        let right = last_x + edge_offset(Some(last_x - self.view_size.w), last);
++        (right - left > 1.0).then(|| ((view_pos - left) / (right - left)).clamp(0., 1.))
++    }
++
+     pub fn tiles_with_ipc_layouts(&self) -> impl Iterator<Item = (&Tile<W>, WindowLayout)> {
+         let scale = self.scale;
+         let view = Rectangle::from_size(self.view_size);
+         let view_pos = self.column_x(self.active_column_idx) + self.view_offset.stationary();
++        let progress = self.scrolling_layout_progress(view_pos);
+
+         self.columns
+             .iter()
+@@ -2451,6 +2473,8 @@
+                         let bbox = Rectangle::new(pos, Size::from(layout.tile_size));
+                         if bbox.intersection(view).is_none() {
+                             layout.tile_pos_in_workspace_view = None;
++                        } else {
++                            layout.scrolling_layout_progress = progress;
+                         }
+
+                         (tile, layout)
+--- a/src/ipc/client.rs
++++ b/src/ipc/client.rs
+@@ -709,6 +709,7 @@
+         window_size,
+         tile_pos_in_workspace_view,
+         window_offset_in_tile,
++        ..
+     } = window.layout;
+
+     println!("  Layout:");

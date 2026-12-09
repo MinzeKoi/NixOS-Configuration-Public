@@ -1,0 +1,115 @@
+From bec76a025b59f001b7ea1301cab21c38008eb128 Mon Sep 17 00:00:00 2001
+From: ManDrake-hub <geraldino.mandragora@gmail.com>
+Date: Thu, 12 Nov 2026 11:23:11 +0100
+Subject: [PATCH] feat(bar): add hide_label_when_muted option to the volume
+ widget
+
+Closes #5302
+---
+ assets/translations/en.json                        | 4 ++++
+ docs/user/bar/widgets/volume.mdx                   | 1 +
+ src/shell/bar/widgets/volume_widget.cpp            | 9 +++++----
+ src/shell/bar/widgets/volume_widget.h              | 2 ++
+ src/shell/bar/widgets/volume_widget_definition.cpp | 8 ++++++++
+ 5 files changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/assets/translations/en.json b/assets/translations/en.json
+index 4fa12b38b1..374baa8581 100644
+--- a/assets/translations/en.json
++++ b/assets/translations/en.json
+@@ -4829,6 +4829,10 @@
+           "description": "Hide inactive privacy icons and hide the widget when nothing is active",
+           "label": "Hide Inactive"
+         },
++        "hide-label-when-muted": {
++          "description": "Hide the volume percentage while the device is muted, leaving only the mute icon",
++          "label": "Hide Label When Muted"
++        },
+         "hide-passive": {
+           "description": "Hide tray items whose StatusNotifierItem status is Passive",
+           "label": "Hide Passive Items"
+diff --git a/docs/user/bar/widgets/volume.mdx b/docs/user/bar/widgets/volume.mdx
+index 1aa506ed7c..90e8819d3d 100644
+--- a/docs/user/bar/widgets/volume.mdx
++++ b/docs/user/bar/widgets/volume.mdx
+@@ -17,6 +17,7 @@ Shows PipeWire output (speaker) or input (microphone) volume and mute state.
+ | `custom_image`           | string | `""`       | Path to a custom image displayed instead of the active/mute glyphs. Leave empty to use the glyph               |
+ | `custom_image_colorize`  | bool   | `false`    | When `true`, tint the custom image with the same color the glyph would use, including `mute_color` while muted |
+ | `show_label`             | bool   | `true`     | Show the volume percentage next to the glyph (horizontal and vertical bars)                                    |
++| `hide_label_when_muted`  | bool   | `false`    | Hide the percentage while the device is muted, leaving only the mute glyph. Requires `show_glyph = true`       |
+ | `glyph_position`         | string | `"before"` | Place the glyph `"before"` or `"after"` the percentage. See [Peek](/noctalia/bar/widgets/#peek)                |
+ | `peek`                   | bool   | `false`    | Show only the glyph and reveal the percentage on hover. See [Peek](/noctalia/bar/widgets/#peek)                |
+ | `peek_delay_ms`          | int    | `100`      | Hover time before the percentage reveals, from `0` to `2000` ms                                                |
+diff --git a/src/shell/bar/widgets/volume_widget.cpp b/src/shell/bar/widgets/volume_widget.cpp
+index e641cc208c..11eb165e50 100644
+--- a/src/shell/bar/widgets/volume_widget.cpp
++++ b/src/shell/bar/widgets/volume_widget.cpp
+@@ -18,8 +18,8 @@
+
+ VolumeWidget::VolumeWidget(PipeWireService* audio, EasyEffectsService* easyEffects, Options options)
+     : m_audio(audio), m_easyEffects(easyEffects), m_showGlyph(options.showGlyph), m_showLabel(options.showLabel),
+-      m_target(options.device), m_muteColor(options.muteColor), m_glyphOverride(std::move(options.glyph)),
+-      m_muteGlyphOverride(std::move(options.muteGlyph)),
++      m_hideLabelWhenMuted(options.hideLabelWhenMuted), m_target(options.device), m_muteColor(options.muteColor),
++      m_glyphOverride(std::move(options.glyph)), m_muteGlyphOverride(std::move(options.muteGlyph)),
+       m_effectsProfileGlyphs(std::move(options.effectsProfileGlyphs)),
+       m_customImage(widget_custom_image::fromConfig(options.customImage, options.customImageColorize)),
+       m_hideWhenInactive(options.hideWhenInactive && options.device == VolumeWidgetTarget::Input),
+@@ -140,8 +140,9 @@ void VolumeWidget::syncState(Renderer& renderer) {
+     m_glyph->measure(renderer);
+   }
+
+-  m_label->setVisible(m_showLabel);
+-  if (m_showLabel) {
++  const bool showLabel = m_showLabel && !(m_hideLabelWhenMuted && muted);
++  m_label->setVisible(showLabel);
++  if (showLabel) {
+     int pct = static_cast<int>(std::round(volume * 100.0F));
+     m_label->setFontSize((m_isVertical ? Style::fontSizeCaption : Style::fontSizeBody) * fontScale());
+     m_label->setText(m_isVertical ? std::to_string(pct) : std::to_string(pct) + "%");
+diff --git a/src/shell/bar/widgets/volume_widget.h b/src/shell/bar/widgets/volume_widget.h
+index 8f71f5e9d8..e20e1106e8 100644
+--- a/src/shell/bar/widgets/volume_widget.h
++++ b/src/shell/bar/widgets/volume_widget.h
+@@ -30,6 +30,7 @@ class VolumeWidget : public Widget {
+     bool customImageColorize = false;
+     bool showGlyph = true;
+     bool showLabel = true;
++    bool hideLabelWhenMuted = false;
+     bool hideWhenInactive = false;
+     GlyphPosition glyphPosition = GlyphPosition::Before;
+     bool peek = false;
+@@ -52,6 +53,7 @@ class VolumeWidget : public Widget {
+   EasyEffectsService* m_easyEffects = nullptr;
+   bool m_showGlyph = true;
+   bool m_showLabel = true;
++  bool m_hideLabelWhenMuted = false;
+   VolumeWidgetTarget m_target = VolumeWidgetTarget::Output;
+   ColorSpec m_muteColor;
+   std::string m_glyphOverride;
+diff --git a/src/shell/bar/widgets/volume_widget_definition.cpp b/src/shell/bar/widgets/volume_widget_definition.cpp
+index f85b4726ed..063dd2f92c 100644
+--- a/src/shell/bar/widgets/volume_widget_definition.cpp
++++ b/src/shell/bar/widgets/volume_widget_definition.cpp
+@@ -65,6 +65,11 @@ const noctalia::bar::WidgetDefinition<VolumeWidget::Options>& volumeWidgetDefini
+               field<&Options::showLabel>({
+                   .key = "show_label",
+               }),
++              field<&Options::hideLabelWhenMuted>({
++                  .key = "hide_label_when_muted",
++                  .presentation =
++                      settings::WidgetSettingPresentation{.visibleWhen = whenAllTrue({"show_glyph", "show_label"})},
++              }),
+               glyphPositionField<Options>(whenAllTrue({"show_glyph", "show_label"})),
+               peekField<Options>(whenAllTrue({"show_glyph", "show_label"})),
+               peekDelayField<Options>(whenAllTrue({"show_glyph", "show_label"})),
+@@ -89,6 +94,9 @@ const noctalia::bar::WidgetDefinition<VolumeWidget::Options>& volumeWidgetDefini
+         if (!options.showGlyph && !options.showLabel) {
+           return "show_glyph and show_label cannot both be false";
+         }
++        if (!options.showGlyph && options.hideLabelWhenMuted) {
++          return "hide_label_when_muted requires show_glyph";
++        }
+         return std::nullopt;
+       },
+   };

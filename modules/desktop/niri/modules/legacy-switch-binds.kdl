@@ -1,0 +1,7 @@
+binds {
+	Mod+F1 repeat=false hotkey-overlay-title="开关 Mihomo" { spawn-sh "~/.config/niri/scripts/toggle-mihomo.sh"; }
+	Mod+F2 repeat=false hotkey-overlay-title="切换浅色/深色模式" { spawn "desktop-theme"; }
+	Mod+F3 repeat=false hotkey-overlay-title="开关小米互传" { spawn "mishare-toggle"; }
+	Mod+F5 repeat=false hotkey-overlay-title="切换电源计划" { spawn "power-profile-cycle"; }
+	Mod+F7 repeat=false hotkey-overlay-title="连接 Tailscale" { spawn "tailscale-control" "connect"; }
+}

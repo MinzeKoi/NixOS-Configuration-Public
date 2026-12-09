@@ -1,0 +1,50 @@
+// 总览图
+overview {
+	zoom 0.25
+	workspace-shadow {
+		off
+	}
+}
+
+// 桌面布局
+layout {
+	// 工作区透出固定的 Overview 背景。
+	background-color "transparent"
+
+    gaps 10
+    center-focused-column "on-overflow"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    default-column-width { proportion 0.5; }
+
+	focus-ring {
+		width 2
+	}
+
+    border {
+	off
+        width 4
+        active-color "#ffc87f"
+        inactive-color "#505050"
+        urgent-color "#9b0000"
+    }
+
+    shadow {
+        on
+        softness 30
+        spread 5
+        offset x=0 y=5
+        color "#0007"
+    }
+
+	struts {
+		left 8
+		right 8
+		top -5
+		// bottom -5
+	}
+}

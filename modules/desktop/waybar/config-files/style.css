@@ -1,0 +1,305 @@
+/* ====== 当前模块的外观 ====== */
+* {
+	border: none;
+	border-radius: 5px;
+	font-family: "JetBrainsMono Nerd Font","noto-fonts-emoji", "JetBrains Maple Mono","Font Awesome 7 Free";
+	font-size: 15px;
+	min-height: 0;
+}
+
+window#waybar {
+	border-radius: 0px;
+	background: transparent;
+	color: @on_surface;
+}
+
+/* 只调低底色的不透明度，文字和图标保持清晰。 */
+#workspaces, #mpris, #custom-cava, #custom-window,
+#tray, #custom-tray-toggle, #backlight, #backlight-slider,
+#pulseaudio, #pulseaudio-slider, #battery, #custom-notification,
+#clock, #status, #tools, #system {
+	background-color: alpha(@surface_container_high, 0.9);
+	border-radius: 18px;
+}
+
+tooltip {
+	background: @surface_container_high;
+	border: 2px solid @outline;
+	opacity: 1;
+}
+
+tooltip label {
+	color: @on_surface;
+	font-size: 0.89em;
+}
+
+#workspaces {
+	padding: 0px 5px;
+	margin: 2px 5px;
+}
+
+#workspaces button {
+	background: transparent;
+	box-shadow: none;
+	padding: 0px 10px 2px;
+	min-width: 0;
+	color: @on_surface;
+	font-weight: bold;
+}
+
+/* 让文字在最小宽度内居中，避免按钮把余量留在文字右边。 */
+#workspaces button label {
+	min-width: 1.5em;
+}
+
+#workspaces button:hover {
+	background: @surface_bright;
+}
+
+#mpris,
+#custom-cava {
+	color: @primary;
+}
+
+#custom-cava {
+	padding: 0px 10px 0px 10px;
+	margin: 2px 0px 2px 5px;
+}
+
+#mpris {
+	padding: 0px 5px;
+	margin: 2px 0px 2px 5px;
+}
+
+#custom-mihomo,
+#custom-theme,
+#custom-mishare,
+#custom-screenshot,
+#custom-colorpicker {
+	color: @tertiary;
+}
+
+#custom-mihomo,
+#custom-theme,
+#custom-mishare,
+#custom-screenshot,
+#custom-colorpicker {
+	padding: 0px 5px;
+	margin: 5px 0px;
+	font-size: 1.11em;
+}
+
+#custom-screenshot {
+	padding: 0px 5px 0px 10px;
+	margin: 5px 0px 5px 10px;
+}
+
+#custom-colorpicker {
+	padding: 0px 10px 0px 5px;
+	margin: 5px 5px 5px 0px;
+}
+
+#custom-window {
+	padding: 0px 10px;
+	color: @on_surface;
+	margin: 2px 5px;
+	font-size: 0.89em;
+}
+
+#custom-window.empty {
+	background-color: transparent;
+	padding: 0;
+	margin: 0;
+}
+
+@keyframes blink {
+	to {
+		background-color: @surface;
+		color: @error;
+	}
+}
+
+#tray {
+	padding: 0px 10px;
+	margin: 2px 5px;
+}
+
+/* 应用图标可能自带浅色，浅色托盘用细描边保留轮廓。 */
+#tray image {
+	-gtk-icon-shadow: 1px 0 @tray_icon_outline, -1px 0 @tray_icon_outline,
+		0 1px @tray_icon_outline, 0 -1px @tray_icon_outline;
+}
+
+#backlight {
+	color: @secondary;
+	font-size: 1.22em;
+	padding: 0px 5px;
+	margin: 2px 3px;
+}
+
+#backlight-slider {
+	padding: 0px 4px;
+	margin: 3px 0px;
+}
+
+#backlight-slider slider {
+	min-height: 0px;
+	min-width: 0px;
+	opacity: 0;
+	background-image: none;
+	border: none;
+	box-shadow: none;
+	background: none;
+}
+
+#backlight-slider trough {
+	min-height: 10px;
+	min-width: 80px;
+	border-radius: 5px;
+	opacity: 0;
+	background-color: @surface;
+}
+
+#backlight-slider highlight {
+	min-width: 10px;
+	border-radius: 5px;
+	background-color: @secondary;
+}
+
+#pulseaudio {
+	font-size: 1.1em;
+	padding: 0px 15px;
+	margin: 2px 5px;
+}
+
+#pulseaudio-slider {
+	padding: 0px 5px;
+	margin: 3px 2px 3px 5px;
+}
+
+#pulseaudio-slider,
+#pulseaudio {
+	color: @secondary;
+}
+
+#pulseaudio-slider slider {
+	min-height: 0px;
+	min-width: 0px;
+	opacity: 0;
+	background-image: none;
+	box-shadow: none;
+	background: none;
+}
+
+#pulseaudio-slider trough {
+	min-height: 10px;
+	min-width: 80px;
+	border-radius: 5px;
+	background-color: @surface;
+}
+
+#pulseaudio-slider highlight {
+	min-width: 0px;
+	border-radius: 5px;
+	background-color: @secondary;
+}
+
+#battery {
+	color: @secondary;
+}
+
+#battery {
+	font-size:1.12em;
+}
+
+#battery {
+	padding: 0px 6px 0px 5px;
+	margin: 2px 5px;
+}
+
+#battery.critical:not(.charging) {
+	background-color: @error;
+	color: @on_error;
+	animation-name: blink;
+	animation-duration: 0.5s;
+	animation-timing-function: steps(12);
+	animation-iteration-count: infinite;
+	animation-direction: alternate;
+}
+
+#custom-notification {
+	color: @on_surface;
+	padding: 0 7px;
+	margin: 2px 3px;
+}
+
+#clock {
+	color: @secondary;
+	min-width: 0;
+	padding: 0px 6px;
+	margin: 2px 3px;
+}
+
+/* ====== 工具与系统信息分组、托盘入口 ====== */
+#status, #tools, #system {
+	margin: 2px 5px;
+	padding: 0px 6px;
+}
+#status {
+	margin: 2px 3px;
+	padding: 0px 3px;
+}
+#status #custom-mihomo, #status #custom-tailscale, #status #custom-theme, #status #custom-mishare,
+#status #idle_inhibitor, #status #power-profiles-daemon, #status #custom-secondary-display,
+#status #custom-screen-rotation,
+#tools #custom-screenshot, #tools #custom-colorpicker {
+	background: transparent;
+	margin: 0;
+	padding: 0px 5px;
+}
+/* 快捷控制统一占位，切换状态时不改变间距。 */
+#status #custom-mihomo, #status #custom-tailscale, #status #custom-theme, #status #custom-mishare,
+#status #idle_inhibitor, #status #power-profiles-daemon, #status #custom-secondary-display,
+#status #custom-screen-rotation {
+	font-size: 1.11em;
+	min-width: 1em;
+	padding: 0px 3px;
+	color: @tertiary;
+}
+/* 显示器字形略缩小，最小宽度仍为相邻按钮的 1em。 */
+#status #custom-secondary-display {
+	font-size: 1em;
+	min-width: 1.11em;
+	padding: 0px 6px 0px 0px;
+}
+#status #custom-screen-rotation {
+	font-size: 1em;
+	padding: 0px 2px 0px 0px;
+}
+#custom-mihomo.inactive, #custom-mishare.inactive, #custom-tailscale.inactive { opacity: 0.55; }
+#status #custom-theme.dark,
+#status #custom-mihomo.active, #status #custom-mishare.active, #status #custom-tailscale.active,
+#status #custom-secondary-display.active, #status #custom-screen-rotation.active,
+#status #idle_inhibitor.activated { color: @primary; }
+#status #custom-secondary-display.inactive, #status #custom-screen-rotation.inactive,
+#status #idle_inhibitor.deactivated { opacity: 0.55; }
+#status #custom-mihomo.failed, #status #custom-mishare.failed, #status #custom-tailscale.failed,
+#status #custom-screen-rotation.unavailable,
+#status #power-profiles-daemon.performance { color: @error; }
+#custom-cpu, #custom-gpu, #custom-memory,
+#custom-temperature, #custom-network, #custom-disk {
+	color: @secondary;
+	padding: 0px 5px;
+	font-size: 14px;
+}
+/* 空文本的网速模块由 Waybar 隐藏，不保留图标或间距。 */
+/* 性能告警：图标与数值同步变色。 */
+#custom-cpu.warning, #custom-gpu.warning, #custom-memory.warning,
+#custom-temperature.warning, #custom-disk.warning { color: @primary; }
+#custom-cpu.critical, #custom-gpu.critical, #custom-memory.critical,
+#custom-temperature.critical, #custom-disk.critical { color: @error; }
+#custom-tray-toggle {
+	color: @tertiary;
+	margin: 2px 5px;
+	padding: 0px 8px;
+}

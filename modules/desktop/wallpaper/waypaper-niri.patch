@@ -1,0 +1,41 @@
+--- a/waypaper/config.py
++++ b/waypaper/config.py
+@@ -134,10 +134,15 @@
+         wallpapers_str = state.get("State", "wallpaper", fallback="", raw=True)
+-        self.image_folder_list = self.get_image_folder_list("State", state)
+-        if monitors_str:
+-            self.monitors = [str(monitor) for monitor in monitors_str.split("\n")]
+-            self.selected_monitor = self.monitors[0]
+-        if wallpapers_str:
+-            self.wallpapers = [pathlib.Path(paper).expanduser() for paper in wallpapers_str.split("\n")]
++        if state.has_option("State", "folder"):
++            folders = [folder for folder in self.get_image_folder_list("State", state) if folder.is_dir()]
++            self.image_folder_list = folders or self.image_folder_list
++
++        if wallpapers_str:
++            wallpapers = [pathlib.Path(paper).expanduser() for paper in wallpapers_str.split("\n")]
++            if all(paper.is_file() for paper in wallpapers):
++                self.wallpapers = wallpapers
++                if monitors_str:
++                    self.monitors = monitors_str.split("\n")
++                    self.selected_monitor = self.monitors[0]
+
+
+     def check_validity(self) -> None:
+--- a/waypaper/options.py
++++ b/waypaper/options.py
+@@ -100,2 +100,5 @@
+             return get_monitor_names_with_hyprctl()
++        elif backend == "none":
++            outputs = json.loads(subprocess.check_output(["niri", "msg", "--json", "outputs"]))
++            return sorted(name for name, output in outputs.items() if output["logical"] is not None)
+         elif backend == "swww":
+--- a/waypaper/app.py
++++ b/waypaper/app.py
+@@ -427,5 +427,5 @@
+     def check_backends(self) -> None:
+         """Before running the app, check which backends are installed or show the error"""
+-        if len(self.cf.installed_backends) == 1:
++        if self.cf.backend not in self.cf.installed_backends:
+             self.show_message(self.txt.err_backend)
+             exit()

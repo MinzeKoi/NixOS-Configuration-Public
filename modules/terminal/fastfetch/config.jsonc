@@ -1,0 +1,34 @@
+{
+	"$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+
+	"logo": {
+		"source": "nixos_small"
+	},
+
+	"modules": [
+		// ====== 系统与桌面 ======
+		"os",
+		"kernel",
+		"shell",
+		"wm",
+		"display",
+		"uptime",
+		"break",
+
+		// ====== 硬件 ======
+		"chassis",
+		"cpu",
+		"gpu",
+		"memory",
+		"swap",
+		"battery",
+		{
+			"type": "disk",
+			"key": "Disk ({mountpoint})"
+		},
+		{
+			"type": "sound",
+			"format": "{name}{?volume-percentage} ({volume-percentage}){?}"
+		}
+	]
+}

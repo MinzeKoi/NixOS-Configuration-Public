@@ -1,0 +1,99 @@
+diff --git a/src/app/application_ui.cpp b/src/app/application_ui.cpp
+index 918fcaf..5d1a343 100644
+--- a/src/app/application_ui.cpp
++++ b/src/app/application_ui.cpp
+@@ -711,6 +711,7 @@ void Application::initPanelManagerAndPanels() {
+       }
+   );
+   m_compositorPlatform.setOverviewChangeCallback([this] {
++    m_desktopWidgetsController.setInOverview(compositors::isNiri() && m_compositorPlatform.isOverviewOpen());
+     m_overviewLauncherCapture.sync();
+     m_bar.scheduleSmartAutoHideReevaluation();
+     m_dock.scheduleSmartAutoHideReevaluation();
+@@ -1060,6 +1061,7 @@ void Application::initWidgetControllersAndCallbacks() {
+       .widgets = desktopWidgetServices,
+       .lockscreenWidgets = &m_lockscreenWidgetsController,
+   });
++  m_desktopWidgetsController.setInOverview(compositors::isNiri() && m_compositorPlatform.isOverviewOpen());
+   m_desktopWidgetsController.setOnEnterEditCallback([this] { m_settingsWindow.closeForWidgetEditor(); });
+   m_lockscreenWidgetsController.setOnEnterEditCallback([this] { m_settingsWindow.closeForWidgetEditor(); });
+   const auto restoreSettingsAfterWidgetEditor = [this] {
+diff --git a/src/shell/desktop/desktop_widgets_controller.cpp b/src/shell/desktop/desktop_widgets_controller.cpp
+index 5aef3b4..73a30e7 100644
+--- a/src/shell/desktop/desktop_widgets_controller.cpp
++++ b/src/shell/desktop/desktop_widgets_controller.cpp
+@@ -255,6 +255,12 @@ void DesktopWidgetsController::pruneWallpaperMasks() {
+   }
+ }
+
++void DesktopWidgetsController::setInOverview(bool inOverview) {
++  if (m_host != nullptr) {
++    m_host->setInOverview(inOverview);
++  }
++}
++
+ void DesktopWidgetsController::onOutputChange() {
+   if (!m_initialized) {
+     return;
+diff --git a/src/shell/desktop/desktop_widgets_controller.h b/src/shell/desktop/desktop_widgets_controller.h
+index 262e21c..553695d 100644
+--- a/src/shell/desktop/desktop_widgets_controller.h
++++ b/src/shell/desktop/desktop_widgets_controller.h
+@@ -38,6 +38,7 @@ public:
+
+   void registerIpc(IpcService& ipc);
+   void onOutputChange();
++  void setInOverview(bool inOverview);
+   void onSecondTick();
+   // True when a visible widget renders a value that changes every second.
+   bool wantsSecondTicks() const;
+diff --git a/src/shell/desktop/desktop_widgets_host.cpp b/src/shell/desktop/desktop_widgets_host.cpp
+index afbbce6..fa524bd 100644
+--- a/src/shell/desktop/desktop_widgets_host.cpp
++++ b/src/shell/desktop/desktop_widgets_host.cpp
+@@ -56,6 +56,14 @@ void DesktopWidgetsHost::initialize(const DesktopWidgetServices& services) {
+   m_factory = std::make_unique<DesktopWidgetFactory>(services.runtime);
+ }
+
++void DesktopWidgetsHost::setInOverview(bool inOverview) {
++  if (m_inOverview == inOverview) {
++    return;
++  }
++  m_inOverview = inOverview;
++  syncInstances();
++}
++
+ void DesktopWidgetsHost::setWallpaperMasks(const OutputWallpaperMaskMap& masks) {
+   for (auto it = m_wallpaperMasks.begin(); it != m_wallpaperMasks.end();) {
+     const auto desired = masks.find(it->first);
+@@ -262,6 +270,10 @@ DesktopWidgetsHost::DesktopWidgetInstance* DesktopWidgetsHost::findInstance(cons
+ }
+
+ void DesktopWidgetsHost::syncInstances() {
++  if (m_inOverview) {
++    m_instances.clear();
++    return;
++  }
+   if (!m_visible || m_wayland == nullptr || m_renderContext == nullptr || m_factory == nullptr) {
+     return;
+   }
+diff --git a/src/shell/desktop/desktop_widgets_host.h b/src/shell/desktop/desktop_widgets_host.h
+index 07c7ba3..c44bced 100644
+--- a/src/shell/desktop/desktop_widgets_host.h
++++ b/src/shell/desktop/desktop_widgets_host.h
+@@ -37,6 +37,7 @@ public:
+   // cannot see them change.
+   void reloadPluginWidgets();
+   void onOutputChange();
++  void setInOverview(bool inOverview);
+   void onSecondTick();
+   // True when a live widget renders a value that changes every second.
+   bool wantsSecondTicks() const;
+@@ -93,6 +94,7 @@ private:
+   std::unique_ptr<DesktopWidgetFactory> m_factory;
+   DesktopWidgetsSnapshot m_snapshot;
+   bool m_visible = false;
++  bool m_inOverview = false;
+   std::vector<std::unique_ptr<DesktopWidgetInstance>> m_instances;
+   std::unordered_map<std::string, LoadedWallpaperMask> m_wallpaperMasks;
+ };

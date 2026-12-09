@@ -1,0 +1,4 @@
+// 开机自启动
+spawn-at-startup "fcitx5" "-d" "--replace"
+spawn-at-startup "alacritty" "--class" "开机fastfetch" "--title" "欢迎回来" "-o" "window.opacity=0.65" "-o" "colors.primary.background=\"#141c26\"" "-o" "colors.primary.foreground=\"#d8dee9\"" "-e" "fastfetch-centered"
+spawn-at-startup "blueman-applet"

@@ -1,0 +1,30 @@
+// ====== 鼠标指针 ======
+cursor {
+	xcursor-theme "GoogleDot-Black"
+	xcursor-size 24
+	hide-after-inactive-ms 5000
+	hide-when-typing
+}
+
+// ====== 输入设备 ======
+input {
+	focus-follows-mouse max-scroll-amount="60%"
+	warp-mouse-to-focus
+
+	keyboard {
+		numlock
+
+		repeat-delay 500
+		repeat-rate 30
+	}
+
+	touchpad {
+		tap
+		natural-scroll
+		dwt
+	}
+
+	mouse {
+		accel-profile "flat"
+	}
+}
