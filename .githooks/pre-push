@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ====== pre-push：推送前执行全设备 Nix 纯求值与 Niri KDL 校验，杜绝跨机回归 ======
+ROOT_DIR=$(git rev-parse --show-toplevel)
+exec "$ROOT_DIR/scripts/check.sh" --push

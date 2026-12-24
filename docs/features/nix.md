@@ -1,22 +1,16 @@
 # Nix、Flakes 与 Home Manager
 
-Nix 管理软件与系统配置；Flakes 锁定输入；Home Manager 声明用户程序与配置文件。
+Nix 管理软件与系统配置；Flakes 锁定输入；独立 Home Manager 管理用户程序与配置文件。
 
 适用设备：三台设备。
 
-根 flake 声明外部输入，outputs 连接设备与 Home Manager，overlays 注册包覆盖。包覆盖只改变包的定义，是否安装仍由设备入口选择。
-
-三台设备的系统跟踪 `nixos-unstable`，Home Manager 跟踪上游主分支并使用同一份 Nixpkgs。系统和用户的 `stateVersion` 均为 `25.11`。每台设备分别维护完整的系统和用户导入清单。
-
-常规更新运行 `./scripts/update-inputs.sh`，排除 Surface 专用 nixpkgs-kernel。codex-desktop-linux 刻意不 follows 主 nixpkgs，保持其上游缓存输入。缓存、下载设置由 Nix 系统模块管理；如遇 GitHub API 限流，可按需在本机配置只读 `access-tokens`。nix-daemon 的代理环境由 Mihomo 模块提供。
-
-Nix daemon 使用 `batch` CPU 调度和 `idle` 磁盘 I/O 调度，减少后台构建对桌面操作的影响。下载连接超时为 5 秒，缓冲区上限为 500 MiB。二进制缓存获取失败时允许回退到本地构建。
-
-Nix Store 所在文件系统的可用空间低于 2 GiB 时，Nix 会尝试回收无引用路径，目标为 10 GiB 可用空间。`keep-outputs` 和 `keep-derivations` 均关闭，仅供构建使用的路径可被回收，后续构建可能需要重新下载或编译。`auto-optimise-store` 用硬链接合并相同文件。`trusted-users` 将 `root` 和 `wheel` 组成员设为 Nix 信任用户。
-
-若 GitHub token 过期导致下载返回 Bad credentials，可在重建时用 `--option access-tokens 'github.com=<新令牌>'` 临时覆盖旧设置，使新的声明配置得以部署。不要删除 `/etc/nix/nix.conf`，也不要把实际令牌提交到公开仓库或写入文档。Git 推送登录与此令牌互相独立，见 [Git](git.md)。
-
-过期的 Electron 依赖使用 Nixpkgs 默认的安全检查。
+- 根 flake 声明外部输入，`flake/outputs.nix` 分别装配 `nixosConfigurations` 与独立 `homeConfigurations`，`flake/overlays.nix` 注册包覆盖。系统与用户独立切换，互不耦合。
+- 三台设备跟踪 `nixos-unstable`，`stateVersion` 保持 `25.11`。常规更新运行 `./scripts/update-inputs.sh`（排除冻结的 `nixpkgs-kernel` 以及独立壁纸资源输入 `wallpaper`）。
+- `codex-desktop-linux` 和 `llm-agents` 不 follows 主 `nixpkgs` 以保留上游二进制缓存。默认 `substituters` 使用清华 TUNA、中科大 USTC、`cache.nixos.org`（已去重）与 `cache.numtide.com`；`codex-desktop-linux.cachix.org` 移出默认列表但保留公钥，更新 codex 时按需附加 `--extra-substituters https://codex-desktop-linux.cachix.org`。
+- 顶层常用 flake 输入通过 `system.extraDependencies` 固定为 GC 根，配合 `keep-outputs = true`、`keep-derivations = true` 与关闭自动 `nh clean`，避免清理后重下源码或重编依赖。
+- `nix-daemon` 使用 `other` CPU 调度和 `best-effort` I/O 调度；关闭写入期 `auto-optimise-store` 与慢速 `documentation.man.cache` / 系统文档生成，减少增量切换耗时。
+- 磁盘可用空间低于 2 GiB 时由 Nix 自动回收至 10 GiB；`trusted-users` 包含 `root` 与 `@wheel`。
+- 公开壁纸输入 `wallpaper` 使用 `github:MinzeKoi/wallpaper`；若需要避免 GitHub API 限流，可在本地 `/etc/nix/nix.conf` 配置只读 Token 或使用 `--option access-tokens 'github.com=<新令牌>'` 临时覆盖部署。
 
 ## 配置位置
 

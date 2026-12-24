@@ -27,20 +27,20 @@ class Advertisement(ServiceInterface):
 		self.tx_power = 0
 
 	@dbus_property(access=PropertyAccess.READ)
-	def Type(self) -> 's':
+	def Type(self) -> 's':  # noqa: F821
 		return "broadcast"
 
 	@dbus_property(access=PropertyAccess.READ)
-	def ManufacturerData(self) -> 'a{qv}':
+	def ManufacturerData(self) -> 'a{qv}':  # noqa: F722
 		return {MFR_ID: Variant('ay', self.payload)}
 
 	# BlueZ 会回写实际发射功率。
 	@dbus_property(access=PropertyAccess.READWRITE)
-	def TxPower(self) -> 'n':
+	def TxPower(self) -> 'n':  # noqa: F821
 		return self.tx_power
 
 	@TxPower.setter
-	def TxPower(self, value: 'n'):
+	def TxPower(self, value: 'n'):  # noqa: F821
 		self.tx_power = value
 
 	@method()

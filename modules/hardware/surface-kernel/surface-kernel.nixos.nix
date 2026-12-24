@@ -14,47 +14,52 @@
 #   3. 更新 patchFn 中的版本目录（若无新版本目录则沿用旧的）
 # 然后 `nh os switch`，接受一次编译；编译完成后即再次锁定。
 # ==================================================
-{ lib, pkgs, inputs, ... }:
+{
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
 
 let
-	# ===== 冻结的构建参数（与 vendored 时上游一致） =====
-	kernelVersion = "6.19.8";
-	kernelSrcHash = "sha256-qtpHItuLz6C5cyhRhW1AUIK2pPouOrBnvo2xfN0RWzg=";
-	linuxSurfaceRev = "bf1921fc63f33d03a007fb38c4f88ff7e7bc1a55";
-	linuxSurfaceHash = "sha256-AV+J1iKpA4PEsX9oVUTGlzGerTWTermia3aJSZxuu/w=";
-	kernelMajorMinor = lib.versions.majorMinor kernelVersion;
+  # ===== 冻结的构建参数（与 vendored 时上游一致） =====
+  kernelVersion = "6.19.8";
+  kernelSrcHash = "sha256-qtpHItuLz6C5cyhRhW1AUIK2pPouOrBnvo2xfN0RWzg=";
+  linuxSurfaceRev = "bf1921fc63f33d03a007fb38c4f88ff7e7bc1a55";
+  linuxSurfaceHash = "sha256-AV+J1iKpA4PEsX9oVUTGlzGerTWTermia3aJSZxuu/w=";
+  kernelMajorMinor = lib.versions.majorMinor kernelVersion;
 
-	# 专用 nixpkgs：内容由 flake.lock 固定，不受常规 `nix flake update` 影响
-	# （更新命令需显式排除 nixpkgs-kernel，见 AGENTS.md）
-	kernelPkgs = import inputs.nixpkgs-kernel {
-		system = pkgs.stdenv.hostPlatform.system;
-		config.allowUnfree = true;
-	};
+  # 专用 nixpkgs：内容由 flake.lock 固定，不受常规 `nix flake update` 影响
+  # （更新命令需显式排除 nixpkgs-kernel，见 AGENTS.md）
+  kernelPkgs = import inputs.nixpkgs-kernel {
+    system = pkgs.stdenv.hostPlatform.system;
+    config.allowUnfree = true;
+  };
 
-	# linux-surface 补丁源（固定 rev + hash）
-	linux-surface = kernelPkgs.fetchFromGitHub {
-		owner = "linux-surface";
-		repo = "linux-surface";
-		rev = linuxSurfaceRev;
-		hash = linuxSurfaceHash;
-	};
+  # linux-surface 补丁源（固定 rev + hash）
+  linux-surface = kernelPkgs.fetchFromGitHub {
+    owner = "linux-surface";
+    repo = "linux-surface";
+    rev = linuxSurfaceRev;
+    hash = linuxSurfaceHash;
+  };
 
-	surfaceKernel = kernelPkgs.callPackage ./linux-package.nix { };
+  surfaceKernel = kernelPkgs.callPackage ./linux-package.nix { };
 
-	kernelPatches = surfaceKernel.surfacePatches {
-		version = kernelVersion;
-		patchFn = ./6.19/patches.nix;
-		patchSrc = linux-surface + "/patches/${kernelMajorMinor}";
-	};
+  kernelPatches = surfaceKernel.surfacePatches {
+    version = kernelVersion;
+    patchFn = ./6.19/patches.nix;
+    patchSrc = linux-surface + "/patches/${kernelMajorMinor}";
+  };
 
-	surfaceKernelPackages = surfaceKernel.linuxPackage {
-		inherit kernelPatches;
-		version = kernelVersion;
-		sha256 = kernelSrcHash;
-		ignoreConfigErrors = true;
-	};
+  surfaceKernelPackages = surfaceKernel.linuxPackage {
+    inherit kernelPatches;
+    version = kernelVersion;
+    sha256 = kernelSrcHash;
+    ignoreConfigErrors = true;
+  };
 in
 {
-	# 覆盖 nixos-hardware surface 模块用主 nixpkgs 构建的内核（普通赋值 < mkForce）
-	boot.kernelPackages = lib.mkForce surfaceKernelPackages;
+  # 覆盖 nixos-hardware surface 模块用主 nixpkgs 构建的内核（普通赋值 < mkForce）
+  boot.kernelPackages = lib.mkForce surfaceKernelPackages;
 }

@@ -14,6 +14,8 @@ niri 的音量、扬声器静音与麦克风静音快捷键使用 wpctl，播放
 
 在任一设备的终端运行 `cava` 即可查看单声道频谱。CAVA 将左右声道取平均。首次部署将已有的 `~/.config/cava/config` 备份为 `config.before-home-manager`，同名旧备份会保留为带编号的文件。
 
+终端 CAVA 将 `noise_reduction` 设为 50，减轻频谱柱的细碎抖动，并保留快歌鼓点之间的落差。
+
 ## 配置位置
 
 - [modules/desktop/audio.nixos.nix](../../modules/desktop/audio.nixos.nix)

@@ -12,7 +12,7 @@ gh auth login --hostname github.com --git-protocol https --web
 
 浏览器授权后，若询问是否配置 Git 凭据，选 N，因为 Home Manager 已管理凭据助手。登录状态保存在本机，不随仓库分发；它与 Nix 下载使用的 GitHub token 独立。
 
-SourceGit 是另外安装的图形 Git 客户端，配置位于相邻 development 模块。
+在 Git 仓库里运行 `lazygit` 打开终端 Git 界面，可以查看差异、暂存文件和提交改动。在 Fish 中也可以用 `lg`。
 
 ## 命令行默认设置
 
@@ -25,6 +25,6 @@ SourceGit 是另外安装的图形 Git 客户端，配置位于相邻 developmen
 ## 配置位置
 
 - [modules/development/git.home.nix](../../modules/development/git.home.nix)
-- [modules/development/sourcegit.home.nix](../../modules/development/sourcegit.home.nix)
+- [modules/development/lazygit.home.nix](../../modules/development/lazygit.home.nix)
 
 [返回功能目录](_MOC_.md)

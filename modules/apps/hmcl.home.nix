@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = [ pkgs.hmcl ];
+  home.packages = [ pkgs.hmcl ];
 }

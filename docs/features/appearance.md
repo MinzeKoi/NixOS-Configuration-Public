@@ -12,9 +12,9 @@ MiSans 通过现有 NUR 的 guanran928.misans 安装，GTK、Noctalia 和 Fcitx5
 
 小米官网的 MiSans.zip 地址不带版本号，下载内容可能被覆盖。fonts.nixos.nix 在保留 NUR 安装逻辑的同时覆盖下载源及固定 hash，处理 NUR 原摘要失效的问题；后续再次不匹配时先核对来源与内容变化，再更新摘要，不关闭校验。
 
-台式机按 `Mod+F1` 切换深浅模式，笔记本和 Surface 按 `Mod+F2`。模式保存在 dconf，重新登录和部署后保留。Noctalia 读取 dconf 的模式变化，更新状态栏、面板和 Niri 聚焦边框配色。
+三台设备均按 `Mod+F1` 切换深浅模式。模式保存在 dconf，重新登录和部署后保留。Noctalia 读取 dconf 的模式变化，更新状态栏、面板和 Niri 聚焦边框配色。
 
-GNOME Portal 发布系统外观偏好。应用应选择跟随系统，部分应用需要重开。Alacritty 继续使用独立配色。
+GNOME Portal 发布系统外观偏好。应用应选择跟随系统，部分应用需要重开。Ghostty 使用独立的 Catppuccin Mocha 配色。
 
 添加参与联动的组件时，在组件目录实现样式并注册 resources / restartServices，不把其他组件实现塞进 appearance。
 
@@ -22,7 +22,6 @@ GNOME Portal 发布系统外观偏好。应用应选择跟随系统，部分应�
 
 - [modules/desktop/appearance/appearance.home.nix](../../modules/desktop/appearance/appearance.home.nix)
 - [modules/desktop/appearance/interface.nix](../../modules/desktop/appearance/interface.nix)
-- [modules/desktop/appearance/palettes.nix](../../modules/desktop/appearance/palettes.nix)
 - [modules/desktop/appearance/gtk.home.nix](../../modules/desktop/appearance/gtk.home.nix)
 - [modules/desktop/appearance/cursor.home.nix](../../modules/desktop/appearance/cursor.home.nix)
 - [modules/desktop/appearance/fonts.nixos.nix](../../modules/desktop/appearance/fonts.nixos.nix)

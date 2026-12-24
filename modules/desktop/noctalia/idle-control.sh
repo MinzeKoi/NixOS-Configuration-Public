@@ -1,4 +1,4 @@
-# ====== 状态栏和 Mod+F4 共用同一个会话抑制器 ======
+# ====== 状态栏和 Mod+F2 共用同一个会话抑制器 ======
 unit=noctalia-idle-inhibit.service
 case "$1" in
 	toggle)

@@ -20,12 +20,19 @@ wev 是查看 Wayland 按键事件的诊断工具，brightnessctl 是背光工�
 
 Wayclip 随 Niri 会话启动。每台设备各自保存历史，默认数据库位于 `~/.local/share/wayclip/history.db`。
 
+## 终端输出复制（yc）
+
+`yc` 用于在管道末尾同时把输出回显到终端并复制到 Wayland 剪贴板。终端回显保留原有彩色输出，写入剪贴板前自动清理 ANSI 颜色转义码，并透传所有参数给 `wl-copy`。
+
+- `cmd | yc`：在终端打印标准输出的同时复制到剪贴板
+- `cmd |& yc`：同时包含标准输出与标准错误
+- `pwd | yc -n`：透传 `-n` 给 `wl-copy`，去掉末尾换行
+
 ## 配置位置
 
 - [modules/desktop/capture.home.nix](../../modules/desktop/capture.home.nix)
 - [modules/desktop/wayclip/package.nix](../../modules/desktop/wayclip/package.nix)
-- [modules/desktop/waybar/config-files/scripts/screenshot.sh](../../modules/desktop/waybar/config-files/scripts/screenshot.sh)
-- [modules/desktop/waybar/config-files/scripts/power-screenshot.sh](../../modules/desktop/waybar/config-files/scripts/power-screenshot.sh)
+- [Noctalia 截图菜单](../../modules/desktop/bar-tools/power-screenshot.sh)
 - [modules/desktop/diagnostics.home.nix](../../modules/desktop/diagnostics.home.nix)
 - [modules/desktop/backlight.home.nix](../../modules/desktop/backlight.home.nix)
 

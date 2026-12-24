@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = with pkgs; [ gnome-calendar ];
+  home.packages = with pkgs; [ gnome-calendar ];
 }

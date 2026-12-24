@@ -1,6 +1,8 @@
 # DeepTutor
 
-`desktop-1` 用 Docker 运行 DeepTutor，开机自动启动。网页入口绑定到 `127.0.0.1:3782`，Docker 卷 `deeptutor-data` 保存模型设置、知识库和工作区。通过网页设置接入模型，API 密钥保存在数据卷里。
+> 当前 `desktop-1` 已暂停启用 DeepTutor 与本机 Ollama，并已清理容器、镜像、数据卷、MinerU 运行环境与 Ollama 模型。本页与对应 NixOS 模块保留作日后重新启用和配置参考；恢复时在 [台式机系统入口](../../hosts/desktop-1/configuration.nix) 取消注释对应模块，重建系统后按本页步骤重建 MinerU 环境并拉取 Ollama 模型即可。
+
+`desktop-1` 启用后用 Docker 运行 DeepTutor，开机自动启动。网页入口绑定到 `127.0.0.1:3782`，Docker 卷 `deeptutor-data` 保存模型设置、知识库和工作区。通过网页设置接入模型，API 密钥保存在数据卷里。
 
 容器的内存上限为 8 GiB，进程和线程合计最多 512 个。容器内的进程不能通过执行程序获得新权限。主机上的 MinerU 和 Ollama 独立运行。
 

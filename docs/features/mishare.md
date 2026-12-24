@@ -6,7 +6,7 @@
 
 ## 接收与发送
 
-启动器搜索“小米互传”切换接收，服务不默认自启，退出图形会话时停止。台式机在 Noctalia 的「后台服务」中切换接收和选择文件发送，默认快捷键是 `Mod+Alt+F3`。其他设备状态栏的 󰒗 左键切换接收、右键选文件发送，`Mod+F3` 切换接收。
+启动器搜索“小米互传”切换接收，服务不默认自启，退出图形会话时停止。三台设备均在 Noctalia 的「后台服务」面板中切换接收和选择文件发送，快捷键按面板内可切换项顺序分配：台式机与笔记本为 `Mod+Alt+F2`，Surface 为 `Mod+Alt+F3`。
 
 蓝牙广播和扫描就绪后，桌面只提示一次“小米互传已开启”。通知会显示发送设备应选择的电脑名称。启动失败时，切换入口会提示查看服务日志。
 
@@ -18,7 +18,7 @@
 
 选文件时先检查能否打开文件及其大小。选定接收设备并确认后，发送端会提示“正在校验文件…”，并在后台计算 MD5。切换到临时热点前完成校验。发送期间若源文件读不到或发生变化，发送端会提示失败并结束传输。
 
-Nautilus 本地普通文件右键提供“小米互传到其他设备…”，跳过文件选择。支持多选普通文件，目录、符号链接、远程位置不提供菜单；目录先打包。首次部署扩展后 `nautilus -q` 并重开文件管理器。
+原 Nautilus 右键菜单扩展已随 Nautilus 替换为 Arke 而移除；请通过启动器“小米互传发送”或 Noctalia 面板选择文件发送。
 
 当前单次最多 255 个普通文件、总大小 2 GiB；多文件、不同手机及网卡兼容不等同于既有单文件真机结果。已确认的收发设备包括 Redmi Note 14 系列 HyperOS 3，发送记录为 Surface 至 Redmi Note 14 Pro+。
 
@@ -26,9 +26,7 @@ Nautilus 本地普通文件右键提供“小米互传到其他设备…”，�
 
 ## 证书准备
 
-发送需使用手机互传组件 APK 中的厂商内置信任材料。出于安全与版权原因，本公开仓库不随代码分发提取后的 `tls.pem`。
-
-使用发送功能前（或手机互传组件更新后不再信任旧证书时），可用 `adb` 从手机拉取互传组件 APK 并导入到本机 `$XDG_DATA_HOME/mishare-linux/tls/tls.pem`（默认位于 `~/.local/share/mishare-linux/tls/tls.pem`）：
+发送需使用手机互传组件 APK 中的厂商内置信任材料。公开仓库不分发提取后的 `tls.pem`；发送文件前请先用 `adb` 拉取最新 APK，并执行 `mishare-import-certificate` 将证书导入到 `$XDG_DATA_HOME/mishare-linux/tls/tls.pem`（默认 `~/.local/share/mishare-linux/tls/tls.pem`）：
 
 ```bash
 nix shell nixpkgs#android-tools -c bash -c '
@@ -39,7 +37,7 @@ mishare-import-certificate /tmp/mishare.apk
 rm -f /tmp/mishare.apk
 ```
 
-导入器识别 BKS v2，校验完整性并检查证书和私钥是否匹配，校验通过后原子写入本地 `tls.pem`。厂商内置材料仅用于本机协议兼容，请勿提交到公开仓库。
+导入器识别 BKS v2，校验完整性并检查证书和私钥是否匹配，校验通过后原子替换 `tls.pem`。厂商内置材料用于协议兼容，不代表私有配对，请勿提交到公开仓库。
 
 ## 临时网络与维护
 
@@ -57,7 +55,7 @@ rm -f /tmp/mishare.apk
 
 三台电脑在各自的 `home.nix` 中设置 `apps.mishare.deviceName`，分别使用 `desktop-1`、`laptop-1` 和 `surface-1`。名称用于收发两端生成设备 ID，长度为 1 到 12 个 UTF-8 字节。
 
-`apps.mishare.toggleShortcut` 控制状态提示里的快捷键，默认是 `Mod+F3`。台式机设置为 `Mod+Alt+F3`。实际绑定由 Niri 配置提供。
+`apps.mishare.toggleShortcut` 控制状态提示里的快捷键，默认是 `Mod+F3`；台式机与笔记本设置为 `Mod+Alt+F2`，Surface 设置为 `Mod+Alt+F3`。实际绑定由 Niri 配置提供。
 
 - [modules/apps/mishare/mishare.home.nix](../../modules/apps/mishare/mishare.home.nix)
 - [modules/apps/mishare/scripts/](../../modules/apps/mishare/scripts/)

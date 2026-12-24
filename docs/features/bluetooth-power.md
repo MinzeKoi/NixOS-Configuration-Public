@@ -4,9 +4,9 @@
 
 适用设备：三台设备。
 
-蓝牙开启并设置开机上电，Blueman 提供托盘和管理界面。Waybar 使用托盘承载蓝牙入口，不另设重复的蓝牙管理模块。
+蓝牙开启并设置开机上电。日常连接从 Noctalia 控制中心的蓝牙页管理。Blueman 托盘随登录的启动已关闭，需要完整管理界面时可在启动器打开 Blueman，或运行 `blueman-manager`。
 
-BlueZ 启用 `Experimental` 和 `FastConnectable`，以开放实验性接口并加快支持该功能的蓝牙适配器接收连接。
+BlueZ 启用 `Experimental`，`FastConnectable` 默认开启以加快支持该功能的蓝牙适配器接收连接；`surface-1` 将 `FastConnectable` 覆写为 `false` 以降低蓝牙空闲扫描耗电，并启用 `hardware.bluetooth.usbWakeup`，通过 udev 为 USB 蓝牙适配器开启 `power/wakeup` 以支持蓝牙键盘从 `s2idle` 唤醒。
 
 ## Xbox Series 蓝牙手柄
 
@@ -29,7 +29,13 @@ BlueZ 启用 `Experimental` 和 `FastConnectable`，以开放实验性接口并�
 
 laptop-1 运行 thermald 管理 Intel 平台散热。laptop-1 和 surface-1 启用 fwupd，可查询和安装厂商提供的固件更新，实际支持范围由设备和厂商决定。
 
-电源模式由 power-profiles-daemon 提供，状态栏按钮和 `Mod+F5` 均可切换。快捷键和按钮共用 power-profile-cycle，按服务返回的顺序循环可用计划。Surface 的设备配置排除节能模式，即使服务列出该计划也会跳过。只有当前计划可用时保持原状，状态栏显示服务报告的当前计划。它与空闲后的锁屏、熄屏、挂起是不同功能；后者见[闲置管理](idle.md)。brightnessctl 负责背光调节，与电源模式服务配合但职责独立。
+电源模式由 power-profiles-daemon 提供，状态栏按钮和 `Mod+F3` 均可切换。快捷键和按钮共用 power-profile-cycle，按服务返回的顺序循环可用计划。只有当前计划可用时保持原状，状态栏显示服务报告的当前计划。它与空闲后的锁屏、熄屏、挂起是不同功能；后者见[闲置管理](idle.md)。brightnessctl 负责背光调节，与电源模式服务配合但职责独立。
+
+`surface-1` 额外启用 `hardware.power.autoBatterySaving`、`hardware.power.blockPlatformProfile` 与 `hardware.power.suspendThenHibernate`：
+
+- **插拔电源与唤醒调优（`ac-power-tune`）**：通过 udev 监听交流电源（`Mains`）插拔变化，并在开机与睡眠唤醒后同步一次状态；使用电池时自动关闭 Intel 睿频（`no_turbo = 1`）并切至 `power-saver`，插上电源时恢复睿频并切回 `balanced`。不进行定时轮询，期间仍可按 `Mod+F3` 手动切换。
+- **屏蔽固件平台计划限制（`blockPlatformProfile`）**：为 `power-profiles-daemon` 附加 `--block-driver platform_profile`，规避 Surface SAM 固件将 `low-power` 静默回退为 `balanced` 的限制，使 `intel_pstate` 独立支撑节能/均衡/性能三档切换与 `ac-power-tune` 离电节能。
+- **先挂起后休眠（`suspend-then-hibernate`）**：配合 16 GiB NVMe Swap 恢复分区，合盖或按电源键（外接供电合盖除外）先进入挂起，30 分钟未唤醒则自动写入磁盘并以 `HibernateMode = shutdown` 断电，避免 Surface 长期 `s2idle` 掉电与 ACPI S4 唤醒异常。同时在 `surface-1` 预加载 `pinctrl_sunrisepoint` 并为 `soc_button_array` 设置 `softdep`，防止 `MSHW0040` 物理电源/音量键因探测竞态失效导致无法挂起或唤醒。
 
 ## 配置位置
 
@@ -37,5 +43,6 @@ laptop-1 运行 thermald 管理 Intel 平台散热。laptop-1 和 surface-1 启�
 - [modules/hardware/xbox-bluetooth.nixos.nix](../../modules/hardware/xbox-bluetooth.nixos.nix)
 - [modules/hardware/power.nixos.nix](../../modules/hardware/power.nixos.nix)
 - [modules/desktop/backlight.home.nix](../../modules/desktop/backlight.home.nix)
+- [hosts/surface-1/configuration.nix](../../hosts/surface-1/configuration.nix)
 
 [返回功能目录](_MOC_.md)

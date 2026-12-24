@@ -10,7 +10,7 @@ input 刻意不 follows 主 nixpkgs，使上游锁定输入对应的二进制缓
 
 应用专用 ~/.config/codex-desktop/electron-flags.conf 设置原生 Wayland、IME 与 text-input-v3，避免 XWayland 候选窗口闪烁和快速输入漏字。改 flags 无需重打包，但须从托盘完整退出再重开；仅关窗口不生效。改 linuxFeatures 会触发包重建。
 
-单独更新入口为 `nix flake update codex-desktop-linux`，之后按设备重建并应用系统即可。
+单独更新入口为 `nix flake update codex-desktop-linux`，之后可由获授权的 bot 按当前任务范围重建并应用，操作边界见仓库 AGENTS.md。
 
 ## 配置位置
 

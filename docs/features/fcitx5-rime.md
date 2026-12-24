@@ -12,7 +12,9 @@ Home Manager 仅在 `~/.config/fcitx5/profile` 缺失时初始化输入法列表
 
 万象方案使用万象 Pro v18.0.8、小鹤双拼与直接辅助码；主方案 wanxiang_pro，custom 文件名必须与主方案对应。运行时 `/zjf` 切直接辅助，`/jjf` 切间接辅助。旧 Base 词库 wanxiang.userdb 保留但不自动迁移。
 
-系统模块下载 Pro release zip 与约 420MB 语法模型，用固定 URL/hash 声明。rimeDataPkgs 必须保持 `[ wanxiangProPkg rime-data wanxiangGramPkg ]`：lndir 合并先到先得，Pro 在前才能保留其 default.yaml 和 opencc 等文件。只把数据包放进 fcitx5.addons 不会注入 Rime 的编译期数据目录，必须 override fcitx5-rime 的 rimeDataPkgs。
+系统模块仅下载固定版本的 Pro release zip（固定 URL/hash），`rimeDataPkgs` 必须保持 `[ wanxiangProPkg rime-data ]`：lndir 合并先到先得，Pro 在前才能保留其 default.yaml 和 opencc 等文件。只把数据包放进 fcitx5.addons 不会注入 Rime 的编译期数据目录，必须 override fcitx5-rime 的 rimeDataPkgs。
+
+万象 LTS 语法模型（`wanxiang-lts-zh-hans.gram`，约 366 MB）由上游原地覆盖浮动标签，不参与 Nix 构建期 `fetchurl`。Home Manager 提供 `update-wanxiang-gram` 命令与每周执行的 `wanxiang-gram-sync.timer`，通过 GitHub Release API 校验资产 `digest` 后原子写入 `~/.local/share/fcitx5/rime/wanxiang-lts-zh-hans.gram`，并尝试通过 D-Bus 触发热部署。
 
 墨奇的数据单独由 Home Manager 部署。固定上游提交和内容哈希，预设和表情映射使用墨奇自己的文件，万象继续使用共享目录的原配置。墨奇顶屏版只作为简码回显依赖编译，不加入方案菜单。墨奇小鹤版和顶屏版都声明了日语 `jp_sela` 与仓颉 `cangjie5` 依赖。日语词典随墨奇部署，仓颉由系统共享的 `rime-data` 提供。
 
@@ -22,7 +24,7 @@ Home Manager 激活时分别检查 Rime 数据包的 store 路径和受管 YAML 
 
 Surface 设备入口指定 XWayland DPI 240，模块生成 Xresources 与 xrdb 会话服务。系统设置 Qt、SDL 和 XIM 输入变量，覆盖 WPS 等通过 systemd 或 D-Bus 启动的 XWayland 应用。原生 Wayland 应用使用 text-input 协议。
 
-升级 Pro 时同步版本 URL 与 SRI hash；LTS 文件可能被上游覆盖，hash 不匹配时先确认新文件。大文件使用多个第三方加速镜像并保留 GitHub 兜底，镜像失效时需要更换可用源或手动续传并核对文件，不取消固定 hash。
+升级 Pro 时同步版本 URL 与 SRI hash。语法模型无需再手动修改 Nix hash；如需立即同步或排查校验失败，可直接运行 `update-wanxiang-gram`，并与官方发布页的 `wanxiang-lts-zh-hans.gram` 校验值核对。[万象 LTS 发布页](https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS)
 
 ## 配置位置
 

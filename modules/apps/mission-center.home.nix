@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = with pkgs; [ mission-center ];
+  home.packages = with pkgs; [ mission-center ];
 }

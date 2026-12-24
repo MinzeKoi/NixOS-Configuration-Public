@@ -17,25 +17,10 @@ binds {
 	Mod+F12 repeat=false hotkey-overlay-title="重启到 Windows（需确认）" { spawn "reboot-to-windows"; }
 }
 
-// ====== 校园网界面在副屏平铺打开 ======
-window-rule {
-	match app-id="^DrClientLinux$"
-	open-on-output "HDMI-A-1"
-	open-focused false
-	open-floating false
-}
-
-// ====== SPlayer 主窗口默认在副屏打开 ======
-window-rule {
-	match app-id="^splayer$"
-	exclude title="^SPlayer - 桌面歌词$"
-	open-on-output "HDMI-A-1"
-}
-
 // 显示输出设置
 output "HDMI-A-1" {
 	mode "1920x1080@60"
-	scale 1.5
+	scale 1.2
 	position x=0 y=800
 	hot-corners {
 		top-left
@@ -51,4 +36,12 @@ output "DP-1" {
 	}
 }
 
-
+// ====== 台式机专用布局 ======
+layout {
+	struts {
+		left 80
+		right 80
+		top 12
+		bottom 20
+	}
+}

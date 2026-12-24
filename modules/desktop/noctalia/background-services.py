@@ -50,7 +50,32 @@ def unit_status(scope, unit, url, grace):
     return {"state": "failed", "label": "网页未就绪", "action": "stop"}
 
 
-def tailscale_status():
+def simple_unit_status(scope, unit):
+    output = run("systemctl", scope, "show", unit, "--property=LoadState,ActiveState")
+    fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    if fields.get("LoadState") != "loaded":
+        return UNAVAILABLE
+    state = fields.get("ActiveState")
+    if state == "active":
+        return {"state": "ready", "label": "运行中", "action": "stop"}
+    if state == "inactive":
+        return {"state": "stopped", "label": "已停止", "action": "start"}
+    if state == "failed":
+        return {"state": "failed", "label": "服务失败", "action": "start"}
+    if state == "deactivating":
+        return {"state": "pending", "label": "正在停止"}
+    if state in ("activating", "reloading", "refreshing"):
+        return {"state": "pending", "label": "正在启动"}
+    return UNAVAILABLE
+
+
+def tailscale_status(toggleable=False):
+    if toggleable:
+        unit = simple_unit_status("--system", "tailscaled.service")
+        if unit["state"] != "ready":
+            if unit["state"] == "stopped":
+                unit["label"] = "服务已停止"
+            return unit
     data = json.loads(run("tailscale", "status", "--json", "--peers=false"))
     own = data.get("Self") or {}
     state, label = {
@@ -61,9 +86,12 @@ def tailscale_status():
         "NeedsLogin": ("stopped", "需要登录"),
         "NeedsMachineAuth": ("pending", "等待设备审批"),
     }.get(data.get("BackendState"), ("unknown", "状态不可读"))
-    return {"state": state, "label": label, "details": [
+    result = {"state": state, "label": label, "details": [
         value for value in [own.get("DNSName", "").rstrip("."), *(data.get("TailscaleIPs") or [])] if value
     ]}
+    if toggleable:
+        result["action"] = "stop"
+    return result
 
 
 def command(argv):
@@ -72,21 +100,6 @@ def command(argv):
 
 def active_state(scope, unit):
     return run("systemctl", scope, "show", unit, "--property=ActiveState", "--value").strip()
-
-
-def qwen_status(url):
-    web = unit_status("--system", "sillytavern.service", url, 35)
-    if web["state"] != "ready":
-        return web
-
-    # 读取单元状态，避免请求推理接口时唤醒空闲模型。
-    return {
-        "active": web,
-        "activating": {"state": "pending", "label": "正在启动模型服务"},
-        "deactivating": {"state": "pending", "label": "正在停止模型服务"},
-        "failed": {"state": "failed", "label": "模型服务失败"},
-        "inactive": {"state": "failed", "label": "模型服务已停止"},
-    }.get(active_state("--system", "llama-cpp.service"), UNAVAILABLE)
 
 
 def legacy_status(entry):
@@ -117,14 +130,14 @@ def read_status(entries):
         for name, entry in entries.items():
             if name == "deeptutor":
                 probes[name] = executor.submit(unit_status, "--system", "docker-deeptutor.service", DEEPTUTOR + "chat", 75)
-            elif name == "qwen":
-                probes[name] = executor.submit(qwen_status, entry["url"])
             elif name == "weixin":
                 probes[name] = executor.submit(unit_status, "--user", "codex-weixin.service", WEIXIN, 35)
             elif name == "tailscale":
-                probes[name] = executor.submit(tailscale_status)
-            else:
+                probes[name] = executor.submit(tailscale_status, bool(entry.get("toggle")))
+            elif "statusCommand" in entry:
                 probes[name] = executor.submit(legacy_status, entry)
+            else:
+                probes[name] = executor.submit(simple_unit_status, *entry["unit"])
         status = {}
         for name, probe in probes.items():
             try:
@@ -138,7 +151,6 @@ def bar_status(entries):
     # Tailscale 计入守护进程状态，连接情况和网页健康检查留给面板。
     units = {
         "deeptutor": ("--system", "docker-deeptutor.service"),
-        "qwen": ("--system", "sillytavern.service"),
         "tailscale": ("--system", "tailscaled.service"),
         "weixin": ("--user", "codex-weixin.service"),
     }
@@ -146,8 +158,6 @@ def bar_status(entries):
     for name, entry in entries.items():
         scope, unit = entry["unit"] if "unit" in entry else units[name]
         by_scope.setdefault(scope, {})[name] = unit
-    if "qwen" in entries:
-        by_scope["--system"]["qwen-model"] = "llama-cpp.service"
     states = {}
     for scope, services in by_scope.items():
         try:
@@ -157,13 +167,9 @@ def bar_status(entries):
             )
             lines = result.stdout.splitlines()
             if len(lines) == len(services):
-                states.update(zip(services, lines))
+                states.update(zip(services, lines, strict=True))
         except (OSError, subprocess.SubprocessError):
             pass
-    if "qwen" in entries:
-        model = states.pop("qwen-model", "")
-        if states.get("qwen") == "active":
-            states["qwen"] = "failed" if model == "inactive" else model
     states = list(states.values())
     running = states.count("active") + states.count("reloading")
     tooltip = f"后台服务 · {running}/{len(entries)} 项运行"
@@ -209,7 +215,7 @@ def control(entry, action):
     elif entry["id"] == "deeptutor":
         set_unit(entry, "--system", "docker-deeptutor.service", action,
                  ["/run/wrappers/bin/sudo", "-n", "--", "/run/current-system/sw/bin/systemctl"])
-    else:
+    elif entry["id"] == "weixin":
         lock_path = Path(os.environ["XDG_RUNTIME_DIR"]) / "codex-weixin-control.lock"
         with lock_path.open("a") as lock:
             try:
@@ -218,6 +224,11 @@ def control(entry, action):
                 send_notification(entry, "操作进行中，请稍后重试")
                 return
             set_unit(entry, "--user", "codex-weixin.service", action, ["systemctl", "--user"])
+    elif "unit" in entry:
+        scope, unit = entry["unit"]
+        prefix = (["/run/wrappers/bin/sudo", "-n", "--", "/run/current-system/sw/bin/systemctl"]
+                  if scope == "--system" else ["systemctl", scope])
+        set_unit(entry, scope, unit, action, prefix)
 
 
 def main(entries, args):
@@ -230,10 +241,8 @@ def main(entries, args):
             subprocess.Popen(["xdg-open", DEEPTUTOR], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         case ["open-mihomo"] if "mihomo" in entries:
             subprocess.Popen(["xdg-open", entries["mihomo"]["url"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        case ["open-qwen"] if "qwen" in entries:
-            subprocess.Popen(["xdg-open", entries["qwen"]["url"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         case ["logs"]:
-            subprocess.Popen(["alacritty", "--title", "微信 Codex 日志", "-e",
+            subprocess.Popen(["ghostty", "--title=微信 Codex 日志", "-e",
                               "journalctl", "--user", "-u", "codex-weixin.service", "-n", "100", "-f"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         case ["send"]:

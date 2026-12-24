@@ -216,7 +216,7 @@ ShellRoot {
 				clip: true
 				property WallpaperLayer front: null
 				property WallpaperLayer incoming: first
-				readonly property int decodeHeight: Math.max(1, Math.min(height, 1080))
+				readonly property int decodeHeight: Math.max(1, Math.round(height * Math.max(1, panel.devicePixelRatio || panel.modelData.devicePixelRatio || 1)))
 
 				function loadSelection() {
 					const selected = panel.wallpaper.toString();

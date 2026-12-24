@@ -1,31 +1,6 @@
 // ============ 我的window-rule ============
-// 模糊效果设置
-blur {
-	// off
-	passes 2
-	offset 4
-	noise 0
-	saturation 1.0
-}
-
-// ------------ 全局window-rule ------------
-window-rule {
-    geometry-corner-radius 10
-    clip-to-geometry true
-    draw-border-with-background false
-	// 模糊窗口下方实际绘制的内容，让桌面小组件也能透出来。
-	background-effect {
-		blur true
-		xray false
-	}
-}
-window-rule {
-	opacity 0.85
-}
-window-rule {
-	match is-active=false
-	opacity 0.75
-}
+// 全局 blur 与默认透明度规则已移至 niri.home.nix 生成的 appearance-defaults.kdl，
+// 并在 config.kdl 顶部前置导入，以确保下方应用特例优先级不变。
 // -----------------------------------------
 
 // ====== 浮窗与剪贴板隐私 ======
@@ -56,30 +31,10 @@ window-rule {
 }
 // 开机fastfetch窗口
 window-rule {
-	match app-id="^开机fastfetch$"
+	match app-id=r#"^com\.user\.fastfetch$"#
 	open-maximized true
-	// 透明度交给 Alacritty 的背景设置，文字保持清晰。
+	// 透明度交给 Ghostty 的背景设置，文字保持清晰。
 	opacity 1.0
-}
-// splayer的桌面歌词设置
-window-rule{
-	match title="^SPlayer - 桌面歌词$"
-	opacity 1.0
-
-	open-floating true
-
-	default-column-width { fixed 640; }
-	default-window-height { fixed 140; }
-	default-floating-position x=0 y=-20 relative-to="top"
-
-	background-effect {
-		blur false
-		xray false
-	}
-
-	shadow {
-		off
-	}
 }
 // 获取窗口id应用以小窗打开
 window-rule{
@@ -89,15 +44,15 @@ window-rule{
 	default-window-height { fixed 250; }
 	default-floating-position x=30 y=30 relative-to="top-right"
 }
-// 终端背景透明度由 Alacritty 管理，文字保持不透明
+// 终端背景透明度由 Ghostty 管理，文字保持不透明
 window-rule{
-	match app-id="^Alacritty$"
+	match app-id=r#"^com\.mitchellh\.ghostty$"#
 
 	opacity 1.0
 }
-// Waybar 右键打开的 CAVA 终端照常平铺。
+// Noctalia 右键打开的 CAVA 终端照常平铺。
 window-rule {
-	match app-id="^Alacritty$" title="^CAVA$"
+	match app-id=r#"^com\.mitchellh\.ghostty$"# title="^CAVA$"
 	open-floating false
 }
 // 让steam的好友列表最小
@@ -116,14 +71,32 @@ window-rule{
 window-rule{
 	match app-id="^firefox$"
     match title="Visual Studio Code$"
-    match app-id="^splayer$"
 	match app-id="^steam$" title="^Steam$"
+	match app-id=r#"^chrome-www\.bilibili\.com__"#
+	match app-id=r#"^chrome-www\.youtube\.com__"#
 	open-maximized true
 }
-// 设置nautilus的打开宽度
+// 设置 Arke 文件管理器的打开宽度
 window-rule{
-	match app-id="^org.gnome.Nautilus$"
+	match app-id="^io.github.koimsurai.Arke$"
 	default-column-width { fixed 685; }
+}
+// 设置 Waydroid 打开默认占 1/3 屏幕宽度，并禁止其自动铺满/全屏
+window-rule {
+	match app-id="^Waydroid$"
+	match app-id=r#"^waydroid\."#
+	open-maximized-to-edges false
+	open-fullscreen false
+	default-column-width { proportion 0.33333; }
+}
+// Chrome WebApp 独立窗口宽度
+window-rule {
+	match app-id=r#"^chrome-x\.com__"#
+	default-column-width { proportion 0.45; }
+}
+window-rule {
+	match app-id=r#"^chrome-gemini\.google\.com__"#
+	default-column-width { proportion 0.66667; }
 }
 // 屏蔽部分窗口（通过设置透明度为0浮动打开且扔到角落）
 window-rule {
@@ -145,12 +118,15 @@ window-rule {
 	match title="Into the Breach"
 	match app-id="^Minecraft"
 	match app-id=r#"^steam_app_"#
-	match app-id="^vlc$"
 	match app-id=r#"^com\.interversehq\.qView$"#
 	match app-id=r#"^com\.obsproject\.Studio$"#
 	match app-id=r#"^io\.missioncenter\.MissionCenter$"#
 	match app-id=r#"^mpv$"#
 	match title="^(Picture-in-Picture|画中画)$"
+	match app-id="^firefox$" title="(?i)(YouTube|bilibili|哔哩哔哩)"
+	match app-id=r#"^chrome-x\.com__"#
+	match app-id=r#"^chrome-www\.bilibili\.com__"#
+	match app-id=r#"^chrome-www\.youtube\.com__"#
 
 	opacity 1.0
 	background-effect {

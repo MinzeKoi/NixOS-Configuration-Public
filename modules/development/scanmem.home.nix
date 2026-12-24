@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = [ pkgs.scanmem ];
+  home.packages = [ pkgs.scanmem ];
 }
