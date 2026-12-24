@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = with pkgs; [ networkmanagerapplet ];
+  home.packages = with pkgs; [ networkmanagerapplet ];
 }

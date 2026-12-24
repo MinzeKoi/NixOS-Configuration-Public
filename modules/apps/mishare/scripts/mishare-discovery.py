@@ -212,7 +212,7 @@ if __name__ == "__main__":
 		try:
 			fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 		except BlockingIOError:
-			raise RuntimeError('小米互传已在运行，请先停止旧实例')
+			raise RuntimeError('小米互传已在运行，请先停止旧实例') from None
 		asyncio.run(run(args))
 	except Exception as exc:
 		print(f"发现原型失败：{exc}", file=sys.stderr)

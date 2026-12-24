@@ -1,0 +1,33 @@
+// ====== 轻量动画（关闭打开/关闭着色器，保留弹性缩放与位移以兼顾续航与手感） ======
+animations {
+	window-open {
+		off
+	}
+
+	window-close {
+		off
+	}
+
+	window-resize {
+		spring damping-ratio=0.7 stiffness=800 epsilon=0.0001
+
+		custom-shader r"
+		vec4 resize_color(vec3 coords_curr_geo, vec3 size_curr_geo) {
+			vec3 coords_tex_next = niri_geo_to_tex_next * coords_curr_geo;
+			vec4 color = texture2D(niri_tex_next, coords_tex_next.st);
+			return color;
+		}"
+	}
+
+	window-movement {
+		spring damping-ratio=0.7 stiffness=800 epsilon=0.00001
+	}
+
+	horizontal-view-movement {
+		spring damping-ratio=1.0 stiffness=800 epsilon=0.001
+	}
+
+	workspace-switch {
+		spring damping-ratio=1.0 stiffness=800 epsilon=0.001
+	}
+}

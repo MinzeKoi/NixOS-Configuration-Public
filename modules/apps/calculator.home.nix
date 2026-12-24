@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = with pkgs; [ gnome-calculator ];
+  home.packages = with pkgs; [ gnome-calculator ];
 }

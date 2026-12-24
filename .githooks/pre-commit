@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ====== pre-commit：快速拦截红线违规、格式问题、静态错误与新增密钥 ======
+ROOT_DIR=$(git rev-parse --show-toplevel)
+exec "$ROOT_DIR/scripts/check.sh" --staged

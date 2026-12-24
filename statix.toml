@@ -1,0 +1,13 @@
+# Statix 静态分析配置（跳过 NixOS 模块惯用写法与上游生成/移植文件）
+disabled = [
+  "empty_pattern",
+  "repeated_keys",
+]
+
+ignore = [
+  "hosts/desktop-1/hardware-configuration.nix",
+  "hosts/laptop-1/hardware-configuration.nix",
+  "hosts/surface-1/hardware-configuration.nix",
+  "modules/hardware/surface-kernel/6.19/patches.nix",
+  "modules/hardware/surface-kernel/linux-package.nix",
+]

@@ -1,10 +1,12 @@
 # 本地模型聊天
 
-台式机 `desktop-1` 上的 llama.cpp 用 CPU 和 AMD Vulkan 共同运行 OmniDimen-e-27B 的 Q4_K_M 版本。SillyTavern 通过本机 `127.0.0.1:8088/v1` 调用模型。llama.cpp 保留 GGUF 自带的聊天模板，使用 Q8 KV 缓存，单次处理一个生成请求。推理服务与 SillyTavern 的初始配置都将上下文上限设为 8192 token，以减少 KV 缓存的显存占用。连续对话会复用相同的前缀。DeepTutor 用 Ollama 生成 Embedding。
+台式机 `desktop-1` 上的 llama.cpp 用 CPU 和 AMD Vulkan 共同运行 OmniDimen-e-27B 的 Q4_K_M 版本。SillyTavern 通过本机 `127.0.0.1:8088/v1` 调用模型。llama.cpp 保留 GGUF 自带的聊天模板，使用 Q8 KV 缓存，单次处理一个生成请求。推理服务与 SillyTavern 的初始配置都将上下文上限设为 8192 token，以减少 KV 缓存的显存占用。连续对话会复用相同的前缀。
+
+台式机当前暂停启用本地模型聊天。恢复前先按本文准备 GGUF 权重，再在 `hosts/desktop-1/configuration.nix` 中取消注释 `qwen-roleplay.nixos.nix` 的导入并应用配置。以下用法适用于服务启用后。
 
 ## 打开网页
 
-在台式机上按 `Mod+S` 打开 Noctalia 的「后台服务」面板，在「本地模型聊天」一行查看状态或点「打开网页」。也可直接访问 `http://127.0.0.1:8876/`。
+在台式机上，在浏览器打开 `http://127.0.0.1:8876/`。
 
 在手机或其他电脑上连入同一 Tailscale 网络，从「电脑首页」打开模型聊天，也可直接访问台式机的 Tailscale 主机名和端口 `8876`。完整私网地址见 `journalctl -u qwen-roleplay-serve -b`。
 

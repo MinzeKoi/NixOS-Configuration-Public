@@ -1,0 +1,3 @@
+# Gitleaks 密钥扫描配置：公开仓库启用全部默认规则，不设凭据豁免
+[extend]
+useDefault = true

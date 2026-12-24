@@ -1,0 +1,57 @@
+name: 仓库代码与配置自动审查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # ====== 静态规范与多语言门禁 ======
+  static-checks:
+    name: 静态规范与多语言门禁
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: 运行全部静态检查
+        run: |
+          nix shell \
+            nixpkgs#nixfmt \
+            nixpkgs#statix \
+            nixpkgs#deadnix \
+            nixpkgs#shellcheck \
+            nixpkgs#ruff \
+            nixpkgs#gitleaks \
+            nixpkgs#jq \
+            nixpkgs#yq-go \
+            nixpkgs#fish \
+            nixpkgs#python3 \
+            -c bash -c '
+              set -euo pipefail
+              export NIXOS_CONFIG_CHECK_IN_SHELL=1
+              ./scripts/check.sh --static
+            '
+
+  # ====== 全设备 Nix 求值与 Niri KDL 校验（全部输入均已公开，无须私有 Token） ======
+  flake-eval:
+    name: 全设备 Nix 求值与 Niri 校验
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: 验证全设备求值与 Niri 配置
+        run: |
+          nix build --no-link .#checks.x86_64-linux.eval-all-hosts
+          nix build --no-link .#checks.x86_64-linux.niri-validate

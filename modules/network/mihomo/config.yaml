@@ -19,21 +19,18 @@ dns:
     fake-ip-range: 198.18.0.1/16
     # 校时域名返回真实 IP，避免开机校时依赖代理节点。
     fake-ip-filter:
-        # 校园网认证和 HTTP 联网探测必须保留真实地址。
-        - '+.scut.edu.cn'
+        # HTTP 联网探测必须保留真实地址。
         - 'connect.rom.miui.com'
         - 'ntp.aliyun.com'
         - 'ntp.tencent.com'
+        - 'time.google.com'
         - '+.pool.ntp.org'
         # Tailscale 后台服务绕过 TUN，必须连接真实地址。
         - '+.tailscale.com'
     use-hosts: true
     respect-rules: true
-    # 认证域名使用 scut DHCP 下发的校园 DNS，避免未认证时公共 DNS 不通。
-    # 探测域名同时保留公共 DNS，离开校园后也能正常判断联网状态。
+    # 探测域名同时保留公共 DNS，便于判断联网状态。
     nameserver-policy:
-        'p.scut.edu.cn': [10.6.6.6, 10.5.5.5]
-        's.scut.edu.cn': [10.6.6.6, 10.5.5.5]
         'connect.rom.miui.com': [system, 223.5.5.5, 119.29.29.29]
     proxy-server-nameserver: [223.5.5.5, 119.29.29.29, 114.114.114.114]
     direct-nameserver: [223.5.5.5, 119.29.29.29]
@@ -48,13 +45,8 @@ tun:
         - tcp://any:53
     auto-route: true
     auto-redirect: true
-    # 华工 DrClient 心跳必须保留校园网源地址和 UDP 61440，DIRECT 仍会经过 TUN。
-    route-exclude-address:
-        - 202.38.210.131/32
-        # 教学区 Web 认证同样需要无线接口的真实源地址。
-        - 202.38.210.132/32
-    # 不排除校园 DNS：系统向它们查询普通域名时也必须由 Mihomo 接管，避免污染。
-    # 认证域名仍由 nameserver-policy 查询校园 DNS；内核自身的出站查询不走 TUN。
+    # 如需绕过 TUN 的特定网段，可取消注释并按需填写：
+    # route-exclude-address:
 
 proxy-providers:
     Provider_Proxy:
@@ -93,12 +85,7 @@ proxy-groups:
       lazy: true
 
 rules:
-    # 教学区 p.scut.edu.cn 与宿舍 s.scut.edu.cn 认证均不走代理。
-    - 'DOMAIN-SUFFIX,scut.edu.cn,DIRECT'
     - 'DOMAIN,connect.rom.miui.com,DIRECT'
-    - 'IP-CIDR,202.38.210.132/32,DIRECT,no-resolve'
-    # 配合 TUN 路由排除；显式代理访问认证服务器时也保持直连。
-    - 'IP-CIDR,202.38.210.131/32,DIRECT,no-resolve'
     # NTP 优先直连；同时覆盖国内时间源、后备池和 DHCP 下发的时间源。
     - 'DST-PORT,123,DIRECT'
     - 'IP-CIDR,223.5.5.5/32,DIRECT,no-resolve'

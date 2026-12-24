@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-	home.packages = with pkgs; [ wev ];
+  home.packages = with pkgs; [ wev ];
 }

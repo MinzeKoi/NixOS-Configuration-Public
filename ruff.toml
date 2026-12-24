@@ -1,0 +1,6 @@
+# Ruff Python 静态检查配置：优先拦截语法、未定义变量与高置信度 Bug
+cache-dir = "/tmp/nixos-config-ruff-cache"
+
+[lint]
+select = ["E", "F", "B"]
+ignore = ["E501"]

@@ -4,18 +4,17 @@ binds {
 
     // ============ 我的快捷键 ============
 	Mod+V repeat=false hotkey-overlay-title="剪贴板历史" { spawn "wayclip"; }
-    Mod+E hotkey-overlay-title="打开文件管理器" { spawn "nautilus"; }
+    Mod+E hotkey-overlay-title="打开文件管理器" { spawn "arke"; }
 
     // XF86Explorer { spawn "vscode"; } // F1功能键打开vscode
     // XF86HomePage { spawn "obsidian"; } // F2功能键打开obsidian
     // XF86Mail { spawn "firefox"; } // F3功能键打开firefox
 	XF86Calculator hotkey-overlay-title="打开计算器" { spawn "gnome-calculator"; }
-    // XF86Tool { spawn "splayer"; } //F5功能键打开splayer播放器
 
     // Mod+X hotkey-overlay-title="我的debug快捷键" { spawn ""; }
     // ====================================
 
-    Mod+T hotkey-overlay-title="打开终端" { spawn "alacritty" "-e" "fish"; }
+	Mod+T hotkey-overlay-title="打开终端" { spawn "ghostty" "-e" "fish"; }
 	Mod+Alt+K repeat=false hotkey-overlay-title="关闭显示屏（需确认）" { spawn "niri-confirm-power-action" "display-off"; }
 	Mod+Alt+J repeat=false hotkey-overlay-title="挂起系统（需确认）" { spawn "niri-confirm-power-action" "suspend"; }
 	Mod+Alt+H repeat=false hotkey-overlay-title="立即关机（需确认）" { spawn "niri-confirm-power-action" "shutdown"; }
@@ -154,6 +153,7 @@ binds {
     Mod+Shift+F { fullscreen-window; }
 
     Mod+M { maximize-window-to-edges; }
+    Mod+Shift+M repeat=false hotkey-overlay-title="切换窗口内全屏并铺满（保留热角）" { spawn-sh "niri msg action maximize-window-to-edges && niri msg action toggle-windowed-fullscreen"; }
 
     Mod+Ctrl+F { expand-column-to-available-width; }
 

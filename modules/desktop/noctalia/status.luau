@@ -1,4 +1,4 @@
--- 每个实例只接收状态命令的一行 JSON，保留原脚本的状态和提示。
+-- 命令与快照共用文本、提示、颜色和显隐规则。
 local colors = {
 	active = "primary",
 	dark = "primary",
@@ -11,8 +11,7 @@ local colors = {
 	error = "error",
 }
 
-local function render(line)
-	local data = noctalia.json.decode(line)
+local function renderData(data)
 	if type(data) ~= "table" then
 		barWidget.setVisible(false)
 		return
@@ -32,12 +31,27 @@ local function render(line)
 	barWidget.setVisible(text ~= "")
 end
 
+local function render(line)
+	renderData(noctalia.json.decode(line))
+end
+
 local pending = false
 local refreshPending = false
 
 function update()
 	if source.stream or pending then return end
 	pending = true
+	if source.snapshotFile then
+		if not noctalia.readFileAsync(source.snapshotFile, function(contents, err)
+			pending = false
+			local all = if contents and not err then noctalia.json.decode(contents) else nil
+			renderData(if type(all) == "table" then all[source.metric] else nil)
+		end) then
+			-- 队列暂满时保留上次显示，下个周期重试。
+			pending = false
+		end
+		return
+	end
 	if not noctalia.runAsync(source.command, function(result)
 		pending = false
 		render(if result.exitCode == 0 then result.stdout else "")

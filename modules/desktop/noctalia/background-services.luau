@@ -75,8 +75,6 @@ render = function()
 			services.mihomo ~= nil and services.mihomo.state == "ready" and not busy.mihomo),
 		deeptutor = button("打开网页", function() openLocal("open") end,
 			services.deeptutor ~= nil and services.deeptutor.state == "ready" and not busy.deeptutor),
-		qwen = button("打开网页", function() openLocal("open-qwen") end,
-			services.qwen ~= nil and services.qwen.state == "ready"),
 		weixin = button("日志", function() openLocal("logs") end),
 		tailscale = button(if showDetails then "收起详情" else "查看详情", function()
 			showDetails = not showDetails
@@ -87,7 +85,7 @@ render = function()
 	local keyIndex = 0
 	for _, entry in ipairs(entries) do
 		if entry.toggle then keyIndex += 1 end
-		local shortcut = if numberedShortcuts and entry.toggle then "Mod+Alt+F" .. keyIndex else nil
+		local shortcut = if entry.toggle then "Mod+Alt+F" .. keyIndex else nil
 		table.insert(rows, row(entry, shortcut, extras[entry.id]))
 		if entry.id == "tailscale" and showDetails then
 			local details = services.tailscale and services.tailscale.details or {}

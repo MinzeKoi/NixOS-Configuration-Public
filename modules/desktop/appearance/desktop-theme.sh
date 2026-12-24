@@ -21,7 +21,7 @@ esac
 
 schema=org.gnome.desktop.interface
 scheme="$(gsettings get "$schema" color-scheme)"
-# 状态查询仅供 Waybar 显示，不写配置或重启服务。
+# 状态查询供 Noctalia 显示，不写配置或重启服务。
 if [[ "$action" == status ]]; then
 	if [[ "$scheme" == "'prefer-dark'" ]]; then
 		printf '%s\n' '{"text":"󰖔","class":"dark","tooltip":"外观：深色模式\n左键：切换为浅色模式"}'
@@ -54,7 +54,7 @@ else
 	palette="$DESKTOP_THEME_LIGHT"
 fi
 
-# 更新组件的当前配色，Waybar 监听配色文件并热重载样式。
+# 更新组件的当前配色，供桌面组件读取。
 for resource in "$palette"/*; do
 	[[ -f "$resource" ]] || continue
 	file="$DESKTOP_THEME_STATE/${resource##*/}"
