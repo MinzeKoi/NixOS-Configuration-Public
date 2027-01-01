@@ -445,6 +445,9 @@ in
         StateDirectoryMode = "0700";
         Restart = "on-failure";
         RestartSec = 15;
+        # 无蓝牙适配器时按指数退避拉长重启间隔（15s -> 5min），避免每 15 秒持续刷爆 journald，同时保留适配器恢复后的自动自愈。
+        RestartSteps = 5;
+        RestartMaxDelaySec = "5min";
         ExecStart = lib.concatStringsSep " " [
           (lib.getExe co2Python)
           co2Script
@@ -528,6 +531,8 @@ in
         Description = if cfg.wallpaperPanel then "从 Noctalia 主屏壁纸生成配色" else "从 Waypaper 主屏壁纸同步 Noctalia 配色";
         After = [ "noctalia.service" ];
         PartOf = [ "noctalia.service" ];
+        # 事件驱动的 oneshot 服务无 Restart 策略，豁免默认 10s/5 次启动限流，避免连续换图触发 start-limit-hit 连带锁死 .path 监听；异常风暴仍由 .path 的 TriggerLimit 兜底。
+        StartLimitIntervalSec = 0;
       };
       Service = {
         Type = "oneshot";

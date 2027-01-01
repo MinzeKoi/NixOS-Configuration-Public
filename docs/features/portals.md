@@ -10,7 +10,7 @@ niri 使用 GNOME 与 GTK Portal 后端。GNOME 后端桥接 niri 的 ScreenCast
 
 TTY 启动 niri-session 时，GNOME Portal 所需 graphical-session.target 可能未激活，因此 niri 用户单元通过 Wants 拉起该 target。
 
-Polkit 系统支持与 polkit-gnome 用户代理分别在系统/用户 Niri 模块中配置。Mihomo 开关的 sudo 授权另由代理模块维护，只授权必要操作。
+Polkit 系统支持与 polkit-gnome 用户代理分别在系统/用户 Niri 模块中配置，并显式开启 `security.polkit.enablePkexecWrapper` 以生成 `/run/wrappers/bin/pkexec`（polkit 128 起默认关闭，缺此包装器会导致 Arke 等图形应用提权失败）。Mihomo 开关的 sudo 授权另由代理模块维护，只授权必要操作。
 
 ## 配置位置
 

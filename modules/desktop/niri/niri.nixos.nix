@@ -9,7 +9,12 @@
     useNautilus = false;
   };
 
-  security.polkit.enable = true; # 开启提权工具
+  security.polkit = {
+    enable = true; # 开启提权工具
+    # NixOS unstable（polkit 128）默认关闭 setuid pkexec 包装器，需显式开启以生成 /run/wrappers/bin/pkexec，
+    # 否则 Arke 等图形应用请求管理员权限时会因找不到有效 pkexec 失败。
+    enablePkexecWrapper = true;
+  };
   # xdg图形设置
   # 注意：niri 的录屏（ScreenCast）必须走 gnome 后端（xdg-desktop-portal-gnome
   # 桥接 niri 的 org.gnome.Mutter.ScreenCast），default 里必须有 "gnome"，

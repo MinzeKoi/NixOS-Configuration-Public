@@ -101,6 +101,10 @@ in
       enable = true;
       # 不使用默认的 -w，避免等待锁屏退出而积压熄屏和挂起事件。
       extraArgs = [ ];
+      # 声明 logind after-resume 事件：既保证挂起唤醒后可靠点亮显示器，又触发 swayidle 1.9.x 初始化 logind D-Bus 连接，消除启动时的 BlockInhibited Invalid argument 报错（swaywm/swayidle#198）。
+      events = {
+        after-resume = "${pkgs.niri}/bin/niri msg action power-on-monitors";
+      };
       timeouts =
         lib.optional (dimTimeout != null) {
           timeout = dimTimeout;

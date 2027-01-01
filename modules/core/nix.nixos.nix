@@ -17,6 +17,12 @@ in
   nix.daemonCPUSchedPolicy = "other";
   nix.daemonIOSchedClass = "best-effort";
 
+  # 每周后台硬链接去重 /nix/store（零删除、不影响 flake 输入与构建缓存，同时避免写入期 auto-optimise-store 拖慢构建）。
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
+
   # 固定顶层 flake 输入为 GC 根，避免重下 nixpkgs 等源码。
   system.extraDependencies = lib.unique (
     map (input: input.outPath) (lib.filter (input: input ? outPath) pinnedInputs)
@@ -56,8 +62,9 @@ in
     filetransfer-retry-attempts = 4;
     fallback = true;
     download-buffer-size = 524288000;
-    min-free = 2147483648;
-    max-free = 10737418240;
+    # 仅在构建期间剩余空间低于 5 GiB 时触发应急 GC 并回收到 15 GiB，防止大闭包构建中途 ENOSPC。
+    min-free = 5368709120;
+    max-free = 16106127360;
 
     # 关闭写入期同步硬链接去重，保留构建输入与产物加速增量切换。
     auto-optimise-store = false;

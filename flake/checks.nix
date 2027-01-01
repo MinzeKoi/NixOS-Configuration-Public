@@ -179,7 +179,12 @@ in
         ''
           set -euo pipefail
           cd ${src}
-          mapfile -t sh_files < <(find scripts hosts modules -name '*.sh' | sort)
+          mapfile -t sh_files < <(
+            {
+              find .githooks -maxdepth 1 -type f 2>/dev/null || true
+              find scripts hosts modules -name '*.sh'
+            } | sort
+          )
           for f in "''${sh_files[@]}"; do
             bash -n "$f"
           done

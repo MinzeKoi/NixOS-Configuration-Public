@@ -1,3 +1,22 @@
-# Gitleaks 密钥扫描配置：公开仓库启用全部默认规则，不设凭据豁免
+# Gitleaks 密钥与隐私防线配置：公开仓库启用全部默认规则（零凭据豁免），
+# 并追加面向公开仓的防泄漏规则，防止误提交明文访问令牌、私有 Tailnet 域名或个人邮箱。
 [extend]
 useDefault = true
+
+[[rules]]
+id = "nix-github-access-token"
+description = "Disallow uncommented plaintext Nix GitHub access-tokens in public repo"
+regex = '''(?m)^\s*access-tokens\s*=\s*\[\s*"github\.com=[A-Za-z0-9_]{12,}"'''
+keywords = ["access-tokens"]
+
+[[rules]]
+id = "tailnet-private-domain"
+description = "Disallow private Tailscale Tailnet hostnames"
+regex = '''(?i)\b[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\b'''
+keywords = [".ts.net"]
+
+[[rules]]
+id = "personal-qq-email"
+description = "Disallow personal numeric QQ email addresses in repository files"
+regex = '''(?i)\b[1-9][0-9]{4,11}@qq\.com\b'''
+keywords = ["@qq.com"]
