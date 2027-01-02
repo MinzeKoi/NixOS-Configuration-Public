@@ -4,19 +4,38 @@
 useDefault = true
 
 [[rules]]
-id = "nix-github-access-token"
-description = "Disallow uncommented plaintext Nix GitHub access-tokens in public repo"
-regex = '''(?m)^\s*access-tokens\s*=\s*\[\s*"github\.com=[A-Za-z0-9_]{12,}"'''
+id = "nix-access-token"
+description = "Disallow plaintext Nix access-tokens (lists, extra-access-tokens, extraOptions, non-GitHub hosts)"
+regex = '''(?i)(?:^|[\s"'\[,;(=])(?:localhost|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?::[0-9]{1,5})?=([^\s"'`;,\]<>]{8,})'''
+secretGroup = 1
 keywords = ["access-tokens"]
+
+[[rules.allowlists]]
+description = "Ignore explicit placeholder tokens"
+regexTarget = "secret"
+regexes = [
+  '''(?i)^(?:your[_-]?(?:github[_-]?)?token(?:[_-]?here)?|example[_-]?token|placeholder|changeme|change[_-]?me|redacted|\.\.\.)$''',
+]
 
 [[rules]]
 id = "tailnet-private-domain"
-description = "Disallow private Tailscale Tailnet hostnames"
-regex = '''(?i)\b[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\b'''
+description = "Disallow private Tailscale Tailnet hostnames (including single-label *.ts.net)"
+regex = '''(?i)(?:^|[^a-z0-9.-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+ts\.net)\b'''
+secretGroup = 1
 keywords = [".ts.net"]
 
 [[rules]]
-id = "personal-qq-email"
-description = "Disallow personal numeric QQ email addresses in repository files"
-regex = '''(?i)\b[1-9][0-9]{4,11}@qq\.com\b'''
-keywords = ["@qq.com"]
+id = "personal-email"
+description = "Disallow personal email addresses in repository files"
+regex = '''(?i)(?:^|[^a-z0-9._%+-])([a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+(?:com|cn|net|org|me|io|dev|edu|gov|cc|co|uk|de|jp|fr|ru|au|ca|info|biz|name|pro|xyz|top|vip|club|email|mail|live|app|ai|tech|online|site|store|cloud|run|gg|pm|ch|nl|se|no|fi|pl|it|es|br|in|kr|tw|hk|sg))\b'''
+secretGroup = 1
+keywords = ["@"]
+
+[[rules.allowlists]]
+description = "Ignore example placeholders, GitHub noreply, and standard Git SSH URLs"
+regexTarget = "secret"
+regexes = [
+  '''(?i)^[^@\s]+@(?:(?:[a-z0-9-]+\.)*example\.(?:com|org|net)|users\.noreply\.github\.com)$''',
+  '''(?i)^noreply@(?:github\.com|gitlab\.com)$''',
+  '''(?i)^git@(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org)$''',
+]
