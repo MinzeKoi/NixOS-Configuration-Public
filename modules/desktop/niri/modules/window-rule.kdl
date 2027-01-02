@@ -17,6 +17,13 @@ window-rule {
 	match app-id="^waypaper$"
 	open-floating true
 }
+// Steam 通知弹窗（好友上线/开始游戏、成就提示等）：固定在右下角且不抢占焦点
+window-rule {
+	match app-id="^steam$" title=r#"^notificationtoasts_\d+_desktop$"#
+	open-floating true
+	open-focused false
+	default-floating-position x=10 y=10 relative-to="bottom-right"
+}
 // 剪贴板历史以浮动窗口打开。
 window-rule {
 	match app-id="^com[.]wayclip[.]Client$"
@@ -127,6 +134,7 @@ window-rule {
 	match app-id=r#"^chrome-x\.com__"#
 	match app-id=r#"^chrome-www\.bilibili\.com__"#
 	match app-id=r#"^chrome-www\.youtube\.com__"#
+	match app-id="^wechat$" title="^图片和视频$"
 
 	opacity 1.0
 	background-effect {

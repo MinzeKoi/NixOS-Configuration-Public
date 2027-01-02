@@ -21,16 +21,20 @@ case "$MODE" in
 esac
 
 # 若工具不在当前 PATH，自动借用 flake devShell 中的固定版本工具链。
-if [[ -z "${NIXOS_CONFIG_CHECK_IN_SHELL:-}" ]]; then
-  missing=()
-  for tool in nixfmt statix deadnix shellcheck ruff gitleaks jq yq fish python3; do
-    command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
-  done
-  if (( ${#missing[@]} > 0 )) && command -v nix >/dev/null 2>&1; then
+REQUIRED_TOOLS=(nixfmt statix deadnix shellcheck ruff gitleaks jq yq fish python3)
+missing=()
+for tool in "${REQUIRED_TOOLS[@]}"; do
+  command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+done
+if (( ${#missing[@]} > 0 )); then
+  if [[ -z "${NIXOS_CONFIG_CHECK_IN_SHELL:-}" ]] && command -v nix >/dev/null 2>&1; then
     exec env NIXOS_CONFIG_CHECK_IN_SHELL=1 \
       nix develop --no-write-lock-file .#default --command \
       bash "$0" "$MODE"
   fi
+  echo "缺少静态检查依赖工具：${missing[*]}" >&2
+  echo "提示：请安装缺失工具，或在可用 Nix 环境中执行 nix develop .#default。" >&2
+  exit 127
 fi
 
 step() {
@@ -68,7 +72,12 @@ run_static_checks() {
     -- .
 
   step "4/7 Shell 脚本语法与 ShellCheck"
-  mapfile -t sh_files < <(find scripts hosts modules -name '*.sh' | sort)
+  mapfile -t sh_files < <(
+    {
+      find .githooks -maxdepth 1 -type f 2>/dev/null || true
+      find scripts hosts modules -name '*.sh'
+    } | sort
+  )
   for f in "${sh_files[@]}"; do
     bash -n "$f"
   done
@@ -79,21 +88,48 @@ run_static_checks() {
 
   step "6/7 JSON / YAML / Fish 配置语法校验"
   while IFS= read -r f; do
-    jq empty "$f"
+    if ! jq empty "$f"; then
+      echo "JSON 语法校验失败：$f" >&2
+      exit 1
+    fi
   done < <(find modules hosts scripts -name '*.json' | sort)
   while IFS= read -r f; do
-    yq eval '.' "$f" >/dev/null
+    if ! yq eval '.' "$f" >/dev/null; then
+      echo "YAML 语法校验失败：$f" >&2
+      exit 1
+    fi
   done < <(find modules hosts scripts .github -type f \( -name '*.yaml' -o -name '*.yml' \) 2>/dev/null | sort)
   while IFS= read -r f; do
-    fish -n "$f"
+    if ! fish -n "$f"; then
+      echo "Fish 语法校验失败：$f" >&2
+      exit 1
+    fi
   done < <(find modules hosts scripts -name '*.fish' | sort)
 
   step "7/7 密钥泄漏扫描（gitleaks）"
   gitleaks detect --no-git --config .gitleaks.toml --source .
 }
 
+total_mem_mib() {
+  local mem_kb=0
+  if [[ -r /proc/meminfo ]]; then
+    mem_kb=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
+  fi
+  if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb > 0 )); then
+    echo $(( mem_kb / 1024 ))
+  else
+    echo 0
+  fi
+}
+
 default_nix_jobs() {
-  local cpus=4
+  local mem_mib cpus=4
+  mem_mib=$(total_mem_mib)
+  # 低内存设备（<= 12 GiB）默认单并发，避免多进程 Nix 求值触发 Swap 抖动导致桌面卡顿。
+  if (( mem_mib > 0 && mem_mib <= 12288 )); then
+    echo 1
+    return
+  fi
   if command -v nproc >/dev/null 2>&1; then
     cpus=$(nproc)
   fi
@@ -106,6 +142,16 @@ default_nix_jobs() {
   fi
 }
 
+default_nix_gc_heap() {
+  local mem_mib
+  mem_mib=$(total_mem_mib)
+  if (( mem_mib > 0 && mem_mib <= 12288 )); then
+    echo "256M"
+  else
+    echo "1G"
+  fi
+}
+
 run_nix_task_worker() {
   local label="$1"
   local kind="$2"
@@ -114,17 +160,24 @@ run_nix_task_worker() {
   local rc_file="$5"
   local start_ts end_ts elapsed
   local rc=0
+  local gc_heap="${NIX_GC_INITIAL_HEAP_SIZE:-$(default_nix_gc_heap)}"
+  local -a cmd=()
   start_ts=$(date +%s)
 
-  if [[ "$kind" == "eval" ]]; then
-    GC_INITIAL_HEAP_SIZE="${NIX_GC_INITIAL_HEAP_SIZE:-1G}" \
-      nix eval --raw --no-write-lock-file --option substitute false "$attr" \
-      >"$log_file" 2>&1 || rc=$?
-  else
-    GC_INITIAL_HEAP_SIZE="${NIX_GC_INITIAL_HEAP_SIZE:-1G}" \
-      nix build --no-link --no-write-lock-file --option substitute false "$attr" \
-      >"$log_file" 2>&1 || rc=$?
+  if command -v nice >/dev/null 2>&1; then
+    cmd+=(nice -n 15)
   fi
+  if command -v ionice >/dev/null 2>&1 && ionice -c 3 true >/dev/null 2>&1; then
+    cmd+=(ionice -c 3)
+  fi
+
+  if [[ "$kind" == "eval" ]]; then
+    cmd+=(nix eval --raw --no-write-lock-file --option substitute false "$attr")
+  else
+    cmd+=(nix build --no-link --no-write-lock-file --option substitute false "$attr")
+  fi
+
+  GC_INITIAL_HEAP_SIZE="$gc_heap" "${cmd[@]}" >"$log_file" 2>&1 || rc=$?
 
   end_ts=$(date +%s)
   elapsed=$(( end_ts - start_ts ))
@@ -138,11 +191,29 @@ run_nix_task_worker() {
   return "$rc"
 }
 
+CURRENT_PARALLEL_TMP_DIR=""
+
+cleanup_parallel_tasks() {
+  local pids
+  pids=$(jobs -p 2>/dev/null || true)
+  if [[ -n "$pids" ]]; then
+    # shellcheck disable=SC2086
+    kill $pids 2>/dev/null || true
+    wait 2>/dev/null || true
+  fi
+  if [[ -n "${CURRENT_PARALLEL_TMP_DIR:-}" && -d "$CURRENT_PARALLEL_TMP_DIR" ]]; then
+    rm -rf "$CURRENT_PARALLEL_TMP_DIR"
+    CURRENT_PARALLEL_TMP_DIR=""
+  fi
+}
+
 run_parallel_nix_tasks() {
   local max_jobs
   max_jobs="${NIX_CHECK_JOBS:-$(default_nix_jobs)}"
   local tmp_dir
   tmp_dir=$(mktemp -d)
+  CURRENT_PARALLEL_TMP_DIR="$tmp_dir"
+  trap 'cleanup_parallel_tasks' EXIT INT TERM
 
   local -a labels=()
   local -a logs=()
@@ -185,7 +256,9 @@ run_parallel_nix_tasks() {
     fi
   done
 
+  trap - EXIT INT TERM
   rm -rf "$tmp_dir"
+  CURRENT_PARALLEL_TMP_DIR=""
   return "$failed"
 }
 
@@ -306,9 +379,10 @@ run_nix_cross_host_checks() {
     return 0
   fi
 
-  local jobs
+  local jobs gc_heap
   jobs="${NIX_CHECK_JOBS:-$(default_nix_jobs)}"
-  step "跨机 Nix 并行求值与 Niri 校验（${scope_desc}，共 ${#tasks[@]} 项，并发 ${jobs}）"
+  gc_heap="${NIX_GC_INITIAL_HEAP_SIZE:-$(default_nix_gc_heap)}"
+  step "跨机 Nix 并行求值与 Niri 校验（${scope_desc}，共 ${#tasks[@]} 项，并发 ${jobs}，初始堆 ${gc_heap}）"
   run_parallel_nix_tasks "${tasks[@]}"
 }
 
